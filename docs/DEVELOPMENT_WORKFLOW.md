@@ -4,9 +4,9 @@ Work through these milestones in order. Each starts with a linked issue, a small
 
 ## M0 - Verify requirements and development environment
 
-Read PROJECT_DESCRIPTION.md and the actual course rubric when available. Decide supported Python and compatible dependency versions; pin tools/dependencies; create installable package metadata and one reproducible development setup. Confirm teammate access and AI-use policy. References: official [Python venv](https://docs.python.org/3/library/venv.html), [packaging guide](https://packaging.python.org/en/latest/tutorials/packaging-projects/), Bandit and Semgrep CLI docs linked in SCANNER_DESIGN.md.
+Read PROJECT_DESCRIPTION.md and confirm the project requirements. Decide supported Python and compatible dependency versions; pin tools/dependencies; create installable package metadata and one reproducible development setup. Confirm teammate access and agree on the development responsibilities. References: official [Python venv](https://docs.python.org/3/library/venv.html), [packaging guide](https://packaging.python.org/en/latest/tutorials/packaging-projects/), Bandit and Semgrep CLI docs linked in SCANNER_DESIGN.md.
 
-Verify: fresh environment setup, recorded version output, agreed scope and decisions. Avoid claiming historical proposal contents have been recovered.
+Verify: fresh environment setup, recorded version output, agreed scope and decisions.
 
 ## M1 - Define common review contracts
 
