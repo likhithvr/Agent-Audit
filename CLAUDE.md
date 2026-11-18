@@ -1,10 +1,10 @@
-# AgentAudit: instructions for AI coding assistants
+# AgentAudit project guidelines
 
 ## Purpose and scope
 
-AgentAudit is a student project for reviewing financial-software code with four specialized reviewers: Security, Maintainability, Testing, and Performance. A fifth component, the Review Aggregator, merges evidence into a report for a human developer. **Both Bandit and Semgrep are required** in the Security Reviewer. Keep the professor's comparison experiment: Bandit alone, Semgrep alone, and the combined result. Do not replace either scanner or assert that combining them improves results before measurement.
+AgentAudit reviews financial-software code with four specialized reviewers: Security, Maintainability, Testing, and Performance. A fifth component, the Review Aggregator, merges evidence into a report for a human developer. **Both Bandit and Semgrep are required** in the Security Reviewer. Keep the professor's comparison experiment: Bandit alone, Semgrep alone, and the combined result. Do not replace either scanner or assert that combining them improves results before measurement.
 
-This repository currently contains preparation documents and structure, not a working application. Read README.md, docs/DEVELOPMENT_WORKFLOW.md, docs/SCANNER_DESIGN.md, and the relevant issue before editing. The recovered conversation establishes Python, planned LangGraph coordination, pytest, and coverage.py. Exact Python/dependency versions, model provider, UI, deployment, and detailed course rules remain unconfirmed. Resolve these in the first milestone and record decisions. Do not describe a proposal as implemented or invent assignment requirements.
+This repository currently contains preparation documents and structure, not a working application. Read README.md, docs/DEVELOPMENT_WORKFLOW.md, docs/SCANNER_DESIGN.md, and the relevant issue before editing. The planned stack is Python, LangGraph, pytest, and coverage.py. Exact Python/dependency versions, model provider, UI, deployment, and detailed acceptance requirements remain open. Resolve these in the first milestone and record decisions. Do not describe a proposal as implemented or invent requirements.
 
 ## Architecture and first implementation path
 
@@ -34,6 +34,6 @@ Use meaningful adapter tests covering findings, clean inputs, malformed JSON, mi
 
 For each pull request, include the linked issue, what behavior changed, how it was checked, and known limitations. Run the checks appropriate to that change. Document a reproducible demonstration and compare all three scanner configurations on the same labeled corpus/revision, pinned rules and thresholds. Report TP/FP/FN, precision/recall with undefined cases, unique/overlapping detections, partial/error rates, and timing. A milestone is complete only when its acceptance criteria pass, docs match actual behavior, and the human reviewer can reproduce the result.
 
-## Source and decision discipline
+## Project decisions
 
-The prior conversation's Markdown ZIP and uploaded proposal/assignment contents were not retrievable through this chat. The starter docs are reconstructed from accessible messages, not exact recovered copies. Record assumptions and decisions in docs/PROJECT_DESCRIPTION.md. Ask for missing course constraints when they become relevant; never infer permission to use AI for coursework from these project instructions. Consult docs/TASK_PLAN.md for the next actionable task.
+Record architectural decisions, assumptions, and changes to scope in docs/PROJECT_DESCRIPTION.md. Keep documentation aligned with the implementation and the agreed acceptance criteria. Consult docs/TASK_PLAN.md for the next actionable task.
