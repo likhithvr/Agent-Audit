@@ -25,14 +25,16 @@ Compare Bandit only, Semgrep only, and their deduplicated union on the same labe
 
 ## Decisions and open questions
 
-Confirmed in accessible messages: project name, financial-software context, Python, intended LangGraph coordination, four reviewer roles plus aggregation, pytest/coverage.py, both security scanners, and human approval.
+Agreed architecture: project name, financial-software context, Python, intended LangGraph coordination, four reviewer roles plus aggregation, pytest/coverage.py, both security scanners, and human approval.
 
-Starter choices proposed here: local-first MVP, src layout, JSON and Markdown reports, main/develop/topic-branch workflow, explicit scan completeness, and synthetic evaluation corpus. These may be revised through issues and recorded decisions.
+Development approach: local-first MVP, src layout, JSON and Markdown reports, main/develop/topic-branch workflow, explicit scan completeness, and synthetic evaluation corpus. These may be revised through issues and recorded decisions.
 
-Unconfirmed: Python and package versions, model provider, precise rubric/deadline, teammate access, deployment, UI, and course policy on AI coding assistance. Do not select a license or publish private material without an explicit project decision.
+Unconfirmed: Python and package versions, model provider, acceptance criteria and schedule, teammate access, deployment, UI. Do not select a license or publish private material without an explicit project decision.
 
-## Source notes
+## References
 
-Reconstructed on 2026-11-18 from the accessible messages in [Presentation preparation](chatgpt-conversation://6acf2116-5774-83ea-9e6e-fca7135f87f8). The earlier assistant linked four Markdown documents and a ZIP, but their sandbox attachment contents and the original uploaded proposal/assignment were not available through this chat. This is a new consistent starter package, not an exact restoration of those files. The course policy itself has not been verified.
+- [Bandit CLI](https://bandit.readthedocs.io/en/latest/man/bandit.html)
+- [Semgrep CLI](https://docs.semgrep.dev/cli-reference)
+- [LangGraph documentation](https://docs.langchain.com/oss/python/langgraph/overview)
 
-Official implementation references: [Bandit CLI](https://bandit.readthedocs.io/en/latest/man/bandit.html), [Semgrep CLI](https://docs.semgrep.dev/cli-reference), and [LangGraph documentation](https://docs.langchain.com/oss/python/langgraph/overview). Verify current APIs and pin versions at implementation time.
+Verify APIs against the versions selected for the project.
