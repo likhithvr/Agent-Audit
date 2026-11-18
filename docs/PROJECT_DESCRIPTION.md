@@ -1,40 +1,26 @@
-# AgentAudit project description
+# Project overview
 
-## Short description
+AgentAudit is a multi-agent code review system for financial software. Four reviewers examine security, maintainability, testing, and performance. The Security Reviewer uses both Bandit and Semgrep, and a Review Aggregator combines the findings into a structured report. A human developer reviews the report and makes the final decision.
 
-AgentAudit is a multi-agent AI-powered code review system for financial software. Four specialized reviewers examine security, maintainability, testing, and performance, with the Security Reviewer integrating both Semgrep and Bandit. A Review Aggregator combines findings, retains evidence, and removes confirmed duplicate issues to produce a structured report with recommended improvements. A human developer reviews the final report and decides whether to approve the code or request changes.
+## Planned components
 
-## Goal and proposed MVP
+- Security Reviewer: Bandit and Semgrep integration.
+- Maintainability Reviewer: code quality and maintainability observations.
+- Testing Reviewer: test quality and coverage evidence.
+- Performance Reviewer: potential performance concerns.
+- Review Aggregator: combined findings, provenance, and duplicate handling.
+- LangGraph coordination: shared review state and reviewer execution.
 
-Build a reproducible local Python review workflow before adding hosted features. Accept a trusted local Python source directory; run both static security scanners; preserve raw results; normalize findings; aggregate evidence; and export JSON plus a readable report. Add Maintainability, Testing, and Performance reviewers and coordinate their work through LangGraph after the deterministic scanner slice works. LLM reviewers should explain evidence and limitations rather than inventing test or performance results.
+## Starting point
 
-## Components
+The repository contains the initial structure and project documentation. Implementation will begin with the Python development setup and a local security-scanning workflow. UI, hosting, and GitHub automation can be considered after the core workflow is established.
 
-1. Input validation: approved paths, file limits, and scan scope.
-2. Security Reviewer: independent Bandit and Semgrep adapters, normalization, provenance.
-3. Maintainability Reviewer: understandable, evidence-linked code-quality observations.
-4. Testing Reviewer: test presence/coverage evidence; execution only for trusted tests.
-5. Performance Reviewer: potential bottlenecks, clearly distinguished from measured benchmarks.
-6. Review Aggregator: conservative duplicate detection, deterministic ordering, JSON/Markdown output.
-7. LangGraph coordinator: explicit state, bounded retries, per-reviewer completion/error status.
-8. Human decision: approval or requested changes; no automatic merging.
+## Scanner evaluation
 
-## Evaluation
-
-Compare Bandit only, Semgrep only, and their deduplicated union on the same labeled corpus. Freeze versions, rules, suppressions, scope, machine and revision. Measure detections against independent ground truth, false positives/negatives, overlap, incomplete scans, and runtime. Combined coverage is a hypothesis to test. Detailed protocol: [SCANNER_DESIGN.md](SCANNER_DESIGN.md).
-
-## Decisions and open questions
-
-Agreed architecture: project name, financial-software context, Python, intended LangGraph coordination, four reviewer roles plus aggregation, pytest/coverage.py, both security scanners, and human approval.
-
-Development approach: local-first MVP, src layout, JSON and Markdown reports, main/develop/topic-branch workflow, explicit scan completeness, and synthetic evaluation corpus. These may be revised through issues and recorded decisions.
-
-Unconfirmed: Python and package versions, model provider, acceptance criteria and schedule, teammate access, deployment, UI. Do not select a license or publish private material without an explicit project decision.
+Compare Bandit alone, Semgrep alone, and both combined using the same synthetic inputs and fixed tool configurations. Preserve each scanner's output and measure detection coverage, overlap, false positives, failures, and runtime. The combined approach should be assessed using measured results.
 
 ## References
 
-- [Bandit CLI](https://bandit.readthedocs.io/en/latest/man/bandit.html)
-- [Semgrep CLI](https://docs.semgrep.dev/cli-reference)
+- [Bandit documentation](https://bandit.readthedocs.io/)
+- [Semgrep documentation](https://docs.semgrep.dev/)
 - [LangGraph documentation](https://docs.langchain.com/oss/python/langgraph/overview)
-
-Verify APIs against the versions selected for the project.
