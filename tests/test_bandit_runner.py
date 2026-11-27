@@ -43,3 +43,6 @@ def test_bandit_invalid_file(tmp_path):
     #testing how bandit responds to a path pointing to a file that doesn't exist
 
     invalid_file = tmp_path / "nonexistent.py"
+
+    with pytest.raises(FileNotFoundError):
+        run_bandit(str(invalid_file))
