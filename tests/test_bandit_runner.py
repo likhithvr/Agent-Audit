@@ -1,5 +1,7 @@
+from agentaudit import bandit_runner
 from agentaudit.bandit_runner import run_bandit
 import pytest
+import subprocess
 
 def test_bandit_detects_vulnerability(tmp_path):
     # temporary Python file containing unsafe code
@@ -96,3 +98,69 @@ def test_bandit_invalid_file(tmp_path):
 
     with pytest.raises(FileNotFoundError):
         run_bandit(str(invalid_file))
+
+def test_bandit_syntax_error(tmp_path):
+    #testing if it handles syntax errors correctly
+    file = tmp_path / "broken.py"
+    file.write_text(
+        "def broken(:\n    pass\n",
+        encoding="utf-8")
+
+    with pytest.raises(RuntimeError, match="Scan errors"):
+        run_bandit(str(file))
+
+def test_bandit_internal_error(tmp_path):
+    #testing if it handles internal errors correctly
+    file = tmp_path / "crash.py"
+    file.write_text(
+        'import subprocess\n'
+        'subprocess.run("echo hello", shell=True, env={[]})\n',
+        encoding="utf-8"
+    )
+
+    with pytest.raises(RuntimeError, match="Scan errors"):
+        run_bandit(str(file))
+
+def test_bandit_not_installed(tmp_path, monkeypatch):
+    #testing how bandit not installed errors are handled
+    file = tmp_path / "safe.py"
+    file.write_text("x = 1\n")
+
+    def fake_run(*args, **kwargs):
+        raise FileNotFoundError("Bandit not found")
+
+    monkeypatch.setattr(bandit_runner.subprocess, "run", fake_run)
+
+    with pytest.raises(RuntimeError, match="not installed"):
+        run_bandit(str(file))
+
+def test_bandit_timeout(tmp_path, monkeypatch):
+    #testing how bandit timeouts are handled
+    file = tmp_path / "safe.py"
+    file.write_text("x = 1\n")
+
+    def fake_run(*args, **kwargs):
+        raise subprocess.TimeoutExpired("bandit", 60)
+
+    monkeypatch.setattr(bandit_runner.subprocess, "run", fake_run)
+
+    with pytest.raises(RuntimeError, match="timed out"):
+        run_bandit(str(file))
+
+def test_bandit_invalid_json(tmp_path, monkeypatch):
+    #testing to make sure invalid JSON isn't accepted
+    file = tmp_path / "safe.py"
+    file.write_text("x = 1\n")
+
+    def fake_run(*args, **kwargs):
+        return subprocess.CompletedProcess(
+            args=["bandit"],
+            returncode=0,
+            stdout="not valid json",
+            stderr=""
+        )
+
+    monkeypatch.setattr(bandit_runner.subprocess, "run", fake_run)
+
+    with pytest.raises(RuntimeError, match="invalid JSON"):
+        run_bandit(str(file))

@@ -18,28 +18,53 @@ def run_bandit(target):
     target_path = target_path.resolve()
 
     #running bandit and making sure result is in JSON
-    result = subprocess.run(
-    [
-        "bandit",
-        "-q",
-        "-f", "json",
-        "-x", "",
-        "--ignore-nosec",
-        str(target_path),
-    ],
-    capture_output=True,
-    text=True,
-    timeout=60,)
+    try:
+        result = subprocess.run(
+            [
+                "bandit",
+                "-q",
+                "-f", "json",
+                "-x", "",
+                "--ignore-nosec",
+                str(target_path),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=60,
+        )
+
+    except FileNotFoundError as error:
+        raise RuntimeError("Bandit is not installed") from error
+
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError("Bandit scan timed out") from error
+
+    except OSError as error:
+        raise RuntimeError("Bandit could not be started") from error
 
     #making sure that bandit actually works. Will output "bandit filed" if it fails
     if result.returncode not in (0, 1):
         raise RuntimeError(f"Bandit failed: {result.stderr}")
     
     #converting bandit's JSON output into python data
-    report = json.loads(result.stdout)
+    try:
+        report = json.loads(result.stdout)
+
+    except (json.JSONDecodeError, TypeError) as error:
+        raise RuntimeError("Bandit returned invalid JSON output") from error
+    
+    if (
+    not isinstance(report, dict)
+    or not isinstance(report.get("errors"), list)
+    or not isinstance(report.get("results"), list)):
+        raise RuntimeError("Bandit returned an unexpected JSON report")
 
     #checking if Bandit encountered scanning errors
     if report["errors"]:
         raise RuntimeError(f"Scan errors: {report['errors']}")
+
+    #detecting Bandit checks that crashed during analysis
+    if "Bandit internal error" in result.stderr:
+        raise RuntimeError(f"Scan errors: {result.stderr}")
 
     return report["results"]
