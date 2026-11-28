@@ -14,12 +14,22 @@ def run_bandit(target):
         raise ValueError(
             f"Bandit scan target must be a file: {target}")
 
+    #converting the target to an absolute path
+    target_path = target_path.resolve()
+
     #running bandit and making sure result is in JSON
     result = subprocess.run(
-        ["bandit", "-q", "-f", "json", target],
-        capture_output=True,
-        text=True,
-        timeout=60)
+    [
+        "bandit",
+        "-q",
+        "-f", "json",
+        "-x", "",
+        "--ignore-nosec",
+        str(target_path),
+    ],
+    capture_output=True,
+    text=True,
+    timeout=60,)
 
     #making sure that bandit actually works. Will output "bandit filed" if it fails
     if result.returncode not in (0, 1):

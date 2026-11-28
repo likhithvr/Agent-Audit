@@ -21,7 +21,57 @@ def test_bandit_detects_vulnerability(tmp_path):
     # verifying that bandit detected the expected vulnerability
     assert "B602" in rule_ids
 
+def test_bandit_handles_option_like_filename(tmp_path, monkeypatch):
+    # vulnerable code in a file beginning with "-o"
 
+    file = tmp_path / "-ooutput.py"
+    file.write_text(
+        'import subprocess\nsubprocess.run("echo hello", shell=True)\n',
+        encoding="utf-8"
+    )
+
+    # another file that must not be overwritten
+    other_file = tmp_path / "output.py"
+    other_file.write_text("original content", encoding="utf-8")
+
+    #making the unusual filename a relative path
+    monkeypatch.chdir(tmp_path)
+
+    findings = run_bandit(file.name)
+    rule_ids = [finding["test_id"] for finding in findings]
+
+    assert "B602" in rule_ids
+    assert other_file.read_text(encoding="utf-8") == "original content"
+
+def test_bandit_scans_excluded_path_patterns(tmp_path):
+    #creating a directory and filename containing "CVS"
+    folder = tmp_path / "risk"
+    folder.mkdir()
+
+    file = folder / "CVSS_score.py"
+    file.write_text(
+        'import subprocess\nsubprocess.run("echo hello", shell=True)\n',
+        encoding="utf-8"
+    )
+
+    findings = run_bandit(str(file))
+    rule_ids = [finding["test_id"] for finding in findings]
+
+    assert "B602" in rule_ids
+
+def test_bandit_ignores_nosec_comments(tmp_path):
+    #creating vulnerable code with a suppression comment
+    file = tmp_path / "suppressed.py"
+    file.write_text(
+        'import subprocess\n'
+        'subprocess.run("echo hello", shell=True)  # nosec B602\n',
+        encoding="utf-8"
+    )
+
+    findings = run_bandit(str(file))
+    rule_ids = [finding["test_id"] for finding in findings]
+
+    assert "B602" in rule_ids
 
 def test_bandit_scans_clean_code(tmp_path):
     # temporary Python file containing safe code
