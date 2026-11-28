@@ -1,0 +1,148 @@
+rules:
+  - id: subprocess-shell-true
+    languages: [python]
+    severity: ERROR
+    message: A command built at runtime runs with shell=True, which allows shell injection. Pass a list of arguments without a shell.
+    metadata:
+      category: security
+      cwe: "CWE-78: OS Command Injection"
+    patterns:
+      - pattern: subprocess.$FUNC(..., shell=True, ...)
+      - pattern-not: subprocess.$FUNC("...", ..., shell=True, ...)
+
+  - id: shell-command
+    languages: [python]
+    severity: ERROR
+    message: A command built at runtime runs through the shell. Use subprocess with a list of arguments.
+    metadata:
+      category: security
+      cwe: "CWE-78: OS Command Injection"
+    patterns:
+      - pattern-either:
+          - pattern: os.system($COMMAND)
+          - pattern: os.popen($COMMAND, ...)
+          - pattern: subprocess.getoutput($COMMAND, ...)
+          - pattern: subprocess.getstatusoutput($COMMAND, ...)
+          - pattern: asyncio.create_subprocess_shell($COMMAND, ...)
+      - pattern-not: os.system("...")
+      - pattern-not: os.popen("...", ...)
+      - pattern-not: subprocess.getoutput("...", ...)
+      - pattern-not: subprocess.getstatusoutput("...", ...)
+      - pattern-not: asyncio.create_subprocess_shell("...", ...)
+
+  - id: dynamic-code-execution
+    languages: [python]
+    severity: ERROR
+    message: eval or exec runs a value as Python code. Parse the value instead of executing it.
+    metadata:
+      category: security
+      cwe: "CWE-95: Eval Injection"
+    patterns:
+      - pattern-either:
+          - pattern: eval($CODE, ...)
+          - pattern: exec($CODE, ...)
+      - pattern-not: eval("...", ...)
+      - pattern-not: exec("...", ...)
+
+  - id: unsafe-pickle-load
+    languages: [python]
+    severity: WARNING
+    message: Loading pickle data can run code. Use a data format such as JSON for data you do not control.
+    metadata:
+      category: security
+      cwe: "CWE-502: Deserialization of Untrusted Data"
+    patterns:
+      - pattern-either:
+          - pattern: pickle.load(...)
+          - pattern: pickle.loads(...)
+          - pattern: pickle.Unpickler(...)
+      # copying an object through pickle never reads outside data
+      - pattern-not: pickle.loads(pickle.dumps(...))
+
+  - id: unsafe-yaml-load
+    languages: [python]
+    severity: ERROR
+    message: This YAML loader can build arbitrary Python objects. Use yaml.safe_load.
+    metadata:
+      category: security
+      cwe: "CWE-502: Deserialization of Untrusted Data"
+    pattern-either:
+      # PyYAML
+      - patterns:
+          - pattern-either:
+              - pattern: yaml.load(...)
+              - pattern: yaml.load_all(...)
+              - pattern: yaml.unsafe_load(...)
+              - pattern: yaml.unsafe_load_all(...)
+          - pattern-not: yaml.$LOAD(..., Loader=yaml.SafeLoader, ...)
+          - pattern-not: yaml.$LOAD(..., Loader=yaml.CSafeLoader, ...)
+          - pattern-not: yaml.$LOAD(..., Loader=yaml.BaseLoader, ...)
+          - pattern-not: yaml.$LOAD(..., Loader=yaml.CBaseLoader, ...)
+          - pattern-not: yaml.$LOAD($DATA, yaml.SafeLoader)
+          - pattern-not: yaml.$LOAD($DATA, yaml.CSafeLoader)
+          # ruamel.yaml objects are often named "yaml" but are a different library
+          - pattern-not-inside: |
+              yaml = ruamel.yaml.YAML(...)
+              ...
+      # ruamel.yaml is only unsafe when it is asked to be
+      - patterns:
+          - pattern-inside: |
+              $PARSER = ruamel.yaml.YAML(..., typ="unsafe", ...)
+              ...
+          - pattern-either:
+              - pattern: $PARSER.load(...)
+              - pattern: $PARSER.load_all(...)
+
+  - id: hardcoded-credential
+    languages: [python]
+    severity: ERROR
+    message: A credential is written directly in the code. Read it from the environment or a secrets manager.
+    metadata:
+      category: security
+      cwe: "CWE-798: Use of Hard-coded Credentials"
+    patterns:
+      - pattern-either:
+          - pattern: $NAME = "$VALUE"
+          - pattern: $FUNC(..., $NAME="$VALUE", ...)
+          - pattern: |
+              def $FUNC(..., $NAME="$VALUE", ...):
+                  ...
+          - pattern: os.getenv("$NAME", "$VALUE")
+          - pattern: os.environ.get("$NAME", "$VALUE")
+      # the name has to end like a credential, so password_prompt is not reported
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: (?i)^.*(password|passwd|secret|secret_?key|api_?key|auth_?token|access_?token|private_?key|db_?pass|db_?pwd)s?$
+      # the value has to look like a secret: no spaces, and not a path, URL,
+      # placeholder, environment variable name or field name
+      - metavariable-regex:
+          metavariable: $VALUE
+          regex: '^(?!/|https?://|urn:|\$\{|<)(?!\*+$)(?!(?i:(x-)?(password|passwd|secret|api[-_]?key|auth[-_]?token|access[-_]?token))$)(?![A-Z][A-Z0-9]*(_[A-Z0-9]+)+$)\S+$'
+
+  - id: sql-string-formatting
+    languages: [python]
+    severity: ERROR
+    message: SQL is built with string formatting, which allows SQL injection. Pass values as query parameters.
+    metadata:
+      category: security
+      cwe: "CWE-89: SQL Injection"
+    mode: taint
+    pattern-sources:
+      - patterns:
+          - pattern-either:
+              - pattern: f"..."
+              - pattern: '"..." + $VALUE'
+              - pattern: '"..." % $VALUE'
+              - pattern: '"...".format(...)'
+          - pattern-not: '"..."'
+    pattern-sinks:
+      - patterns:
+          - pattern: $CURSOR.$METHOD($QUERY, ...)
+          - metavariable-regex:
+              metavariable: $METHOD
+              regex: ^(execute|executemany|executescript)$
+          # these names are not database objects even though they have execute()
+          - metavariable-regex:
+              metavariable: $CURSOR
+              regex: (?i)^(?!.*(executor|use_?case|workflow|command|agent|reviewer|task|tool)$)
+          - focus-metavariable: $QUERY
