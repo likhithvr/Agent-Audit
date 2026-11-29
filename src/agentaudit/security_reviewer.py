@@ -1,8 +1,6 @@
-import time
-from pathlib import Path
-
 from agentaudit.bandit_runner import run_bandit
-from agentaudit.findings import Finding, ReviewResult
+from agentaudit.findings import Finding
+from agentaudit.review_tool import review_with, source_code
 from agentaudit.semgrep_runner import run_semgrep
 
 # each tool names its checks differently, so both are mapped to shared categories.
@@ -40,12 +38,6 @@ SEMGREP_SEVERITIES = {
     "INFO": "low", "WARNING": "medium", "ERROR": "high",
     "LOW": "low", "MEDIUM": "medium", "HIGH": "high", "CRITICAL": "critical",
 }
-
-
-def source_code(target, start, end):
-    #only "\n" ends a line for both scanners. splitlines() would also split on form feeds
-    lines = Path(target).read_text(encoding="utf-8-sig").split("\n")
-    return "\n".join(lines[start - 1:end]).strip()
 
 
 def bandit_finding(raw, target):
@@ -89,34 +81,11 @@ def semgrep_finding(raw, target):
     )
 
 
-def review_with(tool, scan, convert, target):
-    #runs one scanner and reports whether it finished
-    start = time.perf_counter()
-
-    try:
-        findings = [convert(raw, target) for raw in scan(target)]
-        status, error = "completed", None
-    #any problem must appear as a failed review, never as a clean one
-    except Exception as problem:
-        findings = []
-        status, error = "failed", f"{type(problem).__name__}: {problem}"
-
-    return ReviewResult(
-        reviewer="security",
-        tool=tool,
-        status=status,
-        file=target,
-        findings=findings,
-        error=error,
-        elapsed_seconds=time.perf_counter() - start,
-    )
-
-
 def review_security(target):
     #this function reviews one file with both scanners and keeps their results separate
     target = str(target)
 
     return [
-        review_with("bandit", run_bandit, bandit_finding, target),
-        review_with("semgrep", run_semgrep, semgrep_finding, target),
+        review_with("security", "bandit", run_bandit, bandit_finding, target),
+        review_with("security", "semgrep", run_semgrep, semgrep_finding, target),
     ]
