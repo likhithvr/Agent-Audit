@@ -16,9 +16,11 @@ cd Agent-Audit
 git switch develop
 python3 -m venv .venv
 source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pytest
 ~~~
 
-Package metadata, dependency versions, and installation commands will be added with the initial Python setup.
+Keep the virtual environment activated when running tests. The scanner wrappers call their tools by name, so the tools must be on PATH. pytest collects tests from tests/ only; files in examples/ are scan inputs and are never run.
 
 ## Making a change
 
