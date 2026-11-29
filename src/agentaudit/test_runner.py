@@ -70,9 +70,18 @@ def run_tests(project_path):
         )
 
         if coverage_result.returncode != 0:
-            raise RuntimeError(
-                f"Coverage reporting failed: {coverage_result.stderr}"
-            )
+            return {
+                "exit_code": result.returncode,
+                "status": "passed" if result.returncode == 0 else "failed",
+                "stdout": result.stdout,
+                "stderr": result.stderr,
+                "coverage_percent": None,
+                "files": {},
+                "coverage_error": (
+                coverage_result.stderr
+                or coverage_result.stdout
+                or "Coverage report could not be generated"),
+            }
 
         #reading the generated coverage report
         report = json.loads(report_file.read_text(encoding="utf-8"))
@@ -94,4 +103,5 @@ def run_tests(project_path):
         "stderr": result.stderr,
         "coverage_percent": report["totals"]["percent_covered"],
         "files": files,
+        "coverage_error": None,
     }

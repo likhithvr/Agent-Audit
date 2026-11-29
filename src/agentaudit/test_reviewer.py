@@ -1,5 +1,6 @@
 from agentaudit.test_runner import run_tests
 from pathlib import Path
+from agentaudit.findings import Finding, ReviewResult
 
 def get_source_evidence(project_path, filename, line_numbers):
     #reads specific lines of source code as evidence
@@ -26,53 +27,130 @@ def get_source_evidence(project_path, filename, line_numbers):
 
 
 def review_tests(project_path):
-    #reviewing a project's test execution and coverage results
+    #reviewing a project's tests and returning standardized tool results
 
-    results = run_tests(project_path)
-    findings = []
+    project = str(Path(project_path).resolve())
 
-    #identifying projects with no tests
+    #running pytest and coverage together, only once
+    try:
+        results = run_tests(project)
+    except Exception as error:
+        message = f"{type(error).__name__}: {error}"
+
+        #no trustworthy results are available from either tool
+        return [
+            ReviewResult(
+                reviewer="testing",
+                tool="pytest",
+                status="failed",
+                file=project,
+                error=message,
+            ),
+            ReviewResult(
+                reviewer="testing",
+                tool="coverage",
+                status="failed",
+                file=project,
+                error=message,
+            ),
+        ]
+
+    # -----------------------------
+    # PYTEST FINDINGS
+    # -----------------------------
+
+    pytest_findings = []
+
     if results["status"] == "no_tests":
-        findings.append({
-            "type": "no_tests",
-            "severity": "high",
-            "message": "No pytest tests were discovered."
-        })
+        pytest_findings.append(Finding(
+            reviewer="testing",
+            tool="pytest",
+            rule_id="NO_TESTS",
+            severity="high",
+            message="No pytest tests were discovered.",
+            file=project,
+        ))
 
-    #identifying applications with failing tests
-    if results["status"] == "failed":
-        findings.append({
-            "type": "test_failure",
-            "severity": "high",
-            "message": "The project's test suite did not pass.",
-            "evidence": results["stdout"]
-        })
+    elif results["status"] == "failed":
+        pytest_findings.append(Finding(
+            reviewer="testing",
+            tool="pytest",
+            rule_id="TEST_FAILURE",
+            severity="high",
+            message="The project's test suite did not pass.",
+            file=project,
+            evidence=results["stdout"],
+            raw={"exit_code": results["exit_code"]},
+        ))
 
-    #identifying source files containing uncovered code
-    for filename, data in results["files"].items():
-        if data["missing_lines"] or data["missing_branches"]:
+    pytest_result = ReviewResult(
+        reviewer="testing",
+        tool="pytest",
+        status="completed",
+        file=project,
+        findings=tuple(pytest_findings),
+    )
 
-            #including missing lines and the conditions leading to them
-            relevant_lines = data["missing_lines"] + [start for start, end in data["missing_branches"]]
+    # -----------------------------
+    # COVERAGE FINDINGS
+    # -----------------------------
+
+    coverage_findings = []
+    coverage_error = results.get("coverage_error")
+
+    if results["status"] == "no_tests":
+        coverage_error = "Coverage unavailable: no tests were collected."
+
+    if coverage_error is None and results["coverage_percent"] is None:
+        coverage_error = "Coverage results are unavailable."
+
+    if coverage_error is None:
+        for filename, data in results["files"].items():
+            missing_lines = data["missing_lines"]
+            missing_branches = data["missing_branches"]
+
+            if not missing_lines and not missing_branches:
+                continue
+
+            relevant_lines = missing_lines + [
+                start for start, end in missing_branches
+            ]
 
             evidence = get_source_evidence(
-            project_path,
-            filename,
-            relevant_lines)
-            
-            findings.append({
-                "type": "coverage_gap",
-                "severity": "medium",
-                "file": filename,
-                "coverage_percent": data["coverage_percent"],
-                "missing_lines": data["missing_lines"],
-                "missing_branches": data["missing_branches"],
-                "message": "Some code paths were not exercised by the tests.",
-                "evidence": evidence
-            })
+                project,
+                filename,
+                relevant_lines,
+            )
 
-    return {
-        "status": results["status"],
-        "coverage_percent": results["coverage_percent"],
-        "findings": findings
-    }
+            line = (
+                missing_branches[0][0]
+                if missing_branches
+                else missing_lines[0]
+            )
+
+            coverage_findings.append(Finding(
+                reviewer="testing",
+                tool="coverage",
+                rule_id="COVERAGE_GAP",
+                severity="medium",
+                message="Some code paths were not exercised by the tests.",
+                file=filename,
+                line=line,
+                evidence=evidence,
+                raw={
+                    "coverage_percent": data["coverage_percent"],
+                    "missing_lines": missing_lines,
+                    "missing_branches": missing_branches,
+                },
+            ))
+
+    coverage_result = ReviewResult(
+        reviewer="testing",
+        tool="coverage",
+        status="failed" if coverage_error else "completed",
+        file=project,
+        findings=tuple(coverage_findings),
+        error=coverage_error,
+    )
+
+    return [pytest_result, coverage_result]

@@ -1,5 +1,7 @@
 from pathlib import Path
 from agentaudit.test_runner import run_tests
+import subprocess
+from agentaudit import test_runner
 
 
 def test_runner_collects_coverage():
@@ -66,3 +68,39 @@ def test_runner_handles_no_tests(tmp_path):
     assert result["status"] == "no_tests"
     assert result["coverage_percent"] is None
     assert result["files"] == {}
+
+def test_runner_preserves_results_when_coverage_fails(monkeypatch):
+    project = (
+        Path(__file__).resolve().parents[1]
+        / "examples"
+        / "sample_bank"
+    )
+
+    #saving the real subprocess function
+    real_run = subprocess.run
+
+    def fake_run(command, **kwargs):
+        #simulating a failure when generating the JSON report
+        if "json" in command:
+            return subprocess.CompletedProcess(
+                command,
+                returncode=2,
+                stdout="",
+                stderr="Simulated coverage failure"
+            )
+
+        #allowing pytest to execute normally
+        return real_run(command, **kwargs)
+
+    monkeypatch.setattr(test_runner.subprocess, "run", fake_run)
+
+    result = test_runner.run_tests(project)
+
+    #pytest results should remain available
+    assert result["status"] == "passed"
+    assert "2 passed" in result["stdout"]
+
+    #coverage failed, but its error was preserved
+    assert result["coverage_percent"] is None
+    assert result["files"] == {}
+    assert "Simulated coverage failure" in result["coverage_error"]
