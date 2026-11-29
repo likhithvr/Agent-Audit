@@ -1,0 +1,6 @@
+[tool.pytest.ini_options]
+# let tests import the agentaudit package from src/
+pythonpath = ["src"]
+testpaths = ["tests"]
+# examples/*_test.py are deliberately unsafe scan inputs, so pytest must not import them
+python_files = ["test_*.py"]

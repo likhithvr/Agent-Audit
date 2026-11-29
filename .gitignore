@@ -1,0 +1,37 @@
+# Python and packaging
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+# Tests and quality tools
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# Generated outputs; keep curated fixtures elsewhere
+reports/
+artifacts/
+logs/
+*.log
+# Editor and operating system
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
