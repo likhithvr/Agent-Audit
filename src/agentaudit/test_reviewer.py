@@ -14,7 +14,8 @@ def get_source_evidence(project_path, filename, line_numbers):
         return ""
 
     try:
-        lines = file_path.read_text(encoding="utf-8").splitlines()
+        # Match Python/coverage line numbers: a form feed is not a new line.
+        lines = file_path.read_text(encoding="utf-8").split("\n")
     except (OSError, UnicodeError):
         return ""
 
