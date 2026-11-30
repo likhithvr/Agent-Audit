@@ -148,3 +148,101 @@ def test_reviewer_identifies_all_skipped_tests(tmp_path):
     assert finding.severity == "high"
     assert finding.raw["passed_tests"] == 0
     assert finding.raw["skipped_tests"] == 1
+
+
+def test_reviewer_redacts_secrets_from_failed_tests(tmp_path):
+    # creating a simple application
+    app_file = tmp_path / "app.py"
+    app_file.write_text(
+        "def get_value():\n"
+        "    return 42\n"
+    )
+
+    #creating a failing test that prints a fake password
+    test_file = tmp_path / "test_app.py"
+    test_file.write_text(
+        "from app import get_value\n\n"
+        "def test_failure():\n"
+        "    print('DATABASE_PASSWORD=fake-secret-123')\n"
+        "    assert get_value() == 0\n"
+    )
+
+    pytest_result, coverage_result = review_tests(tmp_path)
+
+    #pytest should have executed and found a failing test
+    assert pytest_result.status == "completed"
+    assert pytest_result.findings[0].rule_id == "TEST_FAILURE"
+
+    #converting the entire result into a JSON string
+    output = pytest_result.model_dump_json()
+
+    #secret must not appear anywhere in the result
+    assert "fake-secret-123" not in output
+
+    #secret should have been replaced
+    assert "[REDACTED]" in output
+
+
+def test_reviewer_identifies_partially_skipped_tests(tmp_path):
+    source = tmp_path / "calculator.py"
+    source.write_text(
+        "def add(a, b):\n"
+        "    return a + b\n"
+    )
+
+    test_file = tmp_path / "test_calculator.py"
+    test_file.write_text(
+        "import pytest\n"
+        "from calculator import add\n\n"
+        "def test_add():\n"
+        "    assert add(2, 3) == 5\n\n"
+        "@pytest.mark.skip(reason='Not ready yet')\n"
+        "def test_another_case():\n"
+        "    assert add(-2, 3) == 1\n"
+    )
+
+    pytest_result, coverage_result = review_tests(tmp_path)
+
+    assert pytest_result.status == "completed"
+    assert len(pytest_result.findings) == 1
+
+    finding = pytest_result.findings[0]
+
+    assert finding.rule_id == "SOME_TESTS_SKIPPED"
+    assert finding.severity == "medium"
+    assert finding.raw["passed_tests"] == 1
+    assert finding.raw["skipped_tests"] == 1
+
+
+def test_reviewer_redacts_secrets_from_coverage_evidence(tmp_path):
+    #creating application code with a fake hardcoded secret
+    source = tmp_path / "config.py"
+    source.write_text(
+        "def get_key(enabled):\n"
+        "    if enabled:\n"
+        "        return 'public'\n"
+        "    api_key = 'fake-secret-456'\n"
+        "    return api_key\n"
+    )
+
+    #only exerciseing the branch without the secret
+    test_file = tmp_path / "test_config.py"
+    test_file.write_text(
+        "from config import get_key\n\n"
+        "def test_enabled():\n"
+        "    assert get_key(True) == 'public'\n"
+    )
+
+    pytest_result, coverage_result = review_tests(tmp_path)
+
+    assert pytest_result.status == "completed"
+    assert coverage_result.status == "completed"
+
+    #coverage should identify the untested branch
+    assert len(coverage_result.findings) >= 1
+
+    output = coverage_result.model_dump_json()
+
+    #hardcoded secret must not appear in the finding
+    assert "fake-secret-456" not in output
+    assert "[REDACTED]" in output

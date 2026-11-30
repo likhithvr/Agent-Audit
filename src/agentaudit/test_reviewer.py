@@ -1,6 +1,7 @@
 from agentaudit.test_runner import run_tests
 from pathlib import Path
 from agentaudit.findings import Finding, ReviewResult
+from agentaudit.redaction import redact_secrets
 
 def get_source_evidence(project_path, filename, line_numbers):
     #reads specific lines of source code as evidence
@@ -35,7 +36,9 @@ def review_tests(project_path):
     try:
         results = run_tests(project)
     except Exception as error:
-        message = f"{type(error).__name__}: {error}"
+        message = redact_secrets(
+            f"{type(error).__name__}: {error}"
+)
 
         #no trustworthy results are available from either tool
         return [
@@ -79,7 +82,7 @@ def review_tests(project_path):
             severity="high",
             message="The project's test suite did not pass.",
             file=project,
-            evidence=results["stdout"],
+            evidence=redact_secrets(results["stdout"]),
             raw={"exit_code": results["exit_code"]},
         ))
     
@@ -99,6 +102,25 @@ def review_tests(project_path):
                 "skipped_tests": results["skipped_tests"]},
         ))
 
+     #warning when some tests passed but others were skipped
+    if (
+        results.get("passed_tests", 0) > 0
+        and results.get("skipped_tests", 0) > 0
+    ):
+        pytest_findings.append(Finding(
+            reviewer="testing",
+            tool="pytest",
+            rule_id="SOME_TESTS_SKIPPED",
+            severity="medium",
+            message="Some tests were skipped during execution.",
+            file=project,
+            raw={
+                "passed_tests": results["passed_tests"],
+                "skipped_tests": results["skipped_tests"],
+            },
+        ))
+
+
     pytest_result = ReviewResult(
         reviewer="testing",
         tool="pytest",
@@ -112,7 +134,7 @@ def review_tests(project_path):
     # -----------------------------
 
     coverage_findings = []
-    coverage_error = results.get("coverage_error")
+    coverage_error = redact_secrets(results.get("coverage_error"))
 
     if results["status"] == "no_tests":
         coverage_error = "Coverage unavailable: no tests were collected."
@@ -137,6 +159,8 @@ def review_tests(project_path):
                 filename,
                 relevant_lines,
             )
+
+            evidence = redact_secrets(evidence)
 
             line = (
                 missing_branches[0][0]

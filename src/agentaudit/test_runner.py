@@ -5,6 +5,7 @@ import json
 import os
 import tempfile
 import xml.etree.ElementTree as ET
+from agentaudit.redaction import redact_secrets
 
 def run_tests(project_path):
     #running a project's tests and collecting coverage information
@@ -59,12 +60,16 @@ def run_tests(project_path):
             timeout=120,
         )
 
+        #removing recognizable secrets from captured test output
+        stdout = redact_secrets(result.stdout)
+        stderr = redact_secrets(result.stderr)
+
         if result.returncode == 5:
             return {
             "exit_code": 5,
             "status": "no_tests",
-            "stdout": result.stdout,
-            "stderr": result.stderr,
+            "stdout": stdout,
+            "stderr": stderr,
             "coverage_percent": None,
             "files": {},
             "passed_tests": 0,
@@ -73,7 +78,7 @@ def run_tests(project_path):
 
         if result.returncode not in (0, 1):
             raise RuntimeError(
-                f"Test execution failed: {result.stderr or result.stdout}")
+                f"Test execution failed: {stderr or stdout}")
         
         #exit codes 0 and 1 are only trustworthy if pytest ran
         if not junit_file.is_file():
@@ -132,14 +137,14 @@ def run_tests(project_path):
             return {
                 "exit_code": result.returncode,
                 "status": "passed" if result.returncode == 0 else "failed",
-                "stdout": result.stdout,
-                "stderr": result.stderr,
+                "stdout": stdout,
+                "stderr": stderr,
                 "coverage_percent": None,
                 "files": {},
-                "coverage_error": (
-                coverage_result.stderr
-                or coverage_result.stdout
-                or "Coverage report could not be generated"),
+                "coverage_error": redact_secrets(
+                    coverage_result.stderr
+                    or coverage_result.stdout
+                    or "Coverage report could not be generated"),
             }
 
         #reading the generated coverage report
@@ -158,8 +163,8 @@ def run_tests(project_path):
     return {
         "exit_code": result.returncode,
         "status": "passed" if result.returncode == 0 else "failed",
-        "stdout": result.stdout,
-        "stderr": result.stderr,
+        "stdout": stdout,
+        "stderr": stderr,
         "coverage_percent": report["totals"]["percent_covered"],
         "files": files,
         "coverage_error": None,

@@ -241,3 +241,32 @@ def test_runner_filters_test_files_correctly(tmp_path):
     assert "test_calculator.py" not in result["files"]
     assert "helper_test.py" not in result["files"]
 
+
+def test_runner_redacts_secrets_from_output(tmp_path):
+    #creating a simple application
+    app_file = tmp_path / "app.py"
+    app_file.write_text(
+        "def get_value():\n"
+        "    return 42\n"
+    )
+
+    #creating a failing test that prints a fake password
+    test_file = tmp_path / "test_app.py"
+    test_file.write_text(
+        "from app import get_value\n\n"
+        "def test_failure():\n"
+        "    print('DATABASE_PASSWORD=fake-secret-123')\n"
+        "    assert get_value() == 0\n"
+    )
+
+    result = run_tests(tmp_path)
+
+    #pytest should report a genuine test failure
+    assert result["status"] == "failed"
+    assert result["exit_code"] == 1
+
+    #runner itself must not expose the secret
+    assert "fake-secret-123" not in result["stdout"]
+    assert "fake-secret-123" not in result["stderr"]
+    assert "[REDACTED]" in result["stdout"]
+
