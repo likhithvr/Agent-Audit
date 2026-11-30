@@ -29,7 +29,8 @@ class Finding(BaseModel):
     raw_severity: str | None = None
     raw: dict | None = None             # the tool's original output
     source: Literal["tool", "ai"] = "tool"
-    ai_note: str | None = None          # AI comment, such as a likely false alarm
+    ai_note: str | None = None          # AI comment, such as why it doubts a finding
+    likely_false_positive: bool = False  # the AI doubts this tool finding
 
     @model_validator(mode="after")
     def lines_are_in_order(self):

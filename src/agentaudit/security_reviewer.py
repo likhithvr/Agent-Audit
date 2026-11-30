@@ -1,3 +1,4 @@
+from agentaudit.ai_step import add_ai_review
 from agentaudit.bandit_runner import run_bandit
 from agentaudit.findings import Finding
 from agentaudit.review_tool import review_with, source_code
@@ -89,3 +90,8 @@ def review_security(target):
         review_with("security", "bandit", run_bandit, bandit_finding, target),
         review_with("security", "semgrep", run_semgrep, semgrep_finding, target),
     ]
+
+
+def security_agent(target, ask=None, log=None):
+    #the security reviewer agent: its tools first, then the ai step
+    return add_ai_review("security", target, review_security(target), ask=ask, log=log)
