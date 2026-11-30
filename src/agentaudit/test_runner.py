@@ -7,6 +7,39 @@ import tempfile
 import xml.etree.ElementTree as ET
 from agentaudit.redaction import redact_secrets
 
+
+def coverage_percentage(value):
+    if type(value) not in (int, float) or not 0 <= value <= 100:
+        raise ValueError("Coverage percentage must be a finite number between 0 and 100")
+    return value
+
+
+def valid_branch(branch):
+    # Negative destinations represent function exits in coverage.py.
+    return (isinstance(branch, list) and len(branch) == 2
+            and type(branch[0]) is int and branch[0] >= 1 and type(branch[1]) is int)
+
+
+def coverage_data(report_file):
+    report = json.loads(report_file.read_text(encoding="utf-8"))
+    total = coverage_percentage(report["totals"]["percent_covered"])
+    if not isinstance(report["files"], dict):
+        raise ValueError("Coverage files must be an object")
+    files = {}
+    for filename, data in report["files"].items():
+        if not filename:
+            raise ValueError("Coverage file name must not be empty")
+        missing_lines, branches = data["missing_lines"], data["missing_branches"]
+        if not isinstance(missing_lines, list) or any(type(line) is not int or line < 1 for line in missing_lines):
+            raise ValueError("Coverage missing lines must be positive integers")
+        if not isinstance(branches, list) or any(not valid_branch(branch) for branch in branches):
+            raise ValueError("Coverage missing branches must contain source/destination pairs")
+        files[filename] = {
+            "coverage_percent": coverage_percentage(data["summary"]["percent_covered"]),
+            "missing_lines": missing_lines, "missing_branches": branches}
+    return total, files
+
+
 def run_tests(project_path):
     #running a project's tests and collecting coverage information
 
@@ -57,6 +90,8 @@ def run_tests(project_path):
             env=env,
             capture_output=True,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=120,
         )
 
@@ -116,58 +151,31 @@ def run_tests(project_path):
             for case in test_cases
         )
 
-        #generating a JSON report, excluding the test files themselves
-        coverage_result = subprocess.run(
-            [
-                sys.executable,
-                "-m", "coverage",
-                "json",
-                f"--rcfile={rc_file}",
-                "-o", str(report_file),
-                "--omit=test_*.py,*/test_*.py,*_test.py,*/*_test.py,conftest.py,*/conftest.py,tests/*",
-            ],
-            cwd=project,
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=30,
-        )
-
-        if coverage_result.returncode != 0:
-            return {
-                "exit_code": result.returncode,
-                "status": "passed" if result.returncode == 0 else "failed",
-                "stdout": stdout,
-                "stderr": stderr,
-                "coverage_percent": None,
-                "files": {},
-                "coverage_error": redact_secrets(
-                    coverage_result.stderr
-                    or coverage_result.stdout
-                    or "Coverage report could not be generated"),
-            }
-
-        #reading the generated coverage report
-        report = json.loads(report_file.read_text(encoding="utf-8"))
-
-    #extracting the coverage information for each source file
-    files = {}
-
-    for filename, data in report["files"].items():
-        files[filename] = {
-            "coverage_percent": data["summary"]["percent_covered"],
-            "missing_lines": data["missing_lines"],
-            "missing_branches": data["missing_branches"],
+        # Pytest has finished and its XML was validated. A later coverage
+        # problem must not discard its output, result or skip/pass counts.
+        outcome = {
+            "exit_code": result.returncode,
+            "status": "passed" if result.returncode == 0 else "failed",
+            "stdout": stdout, "stderr": stderr,
+            "coverage_percent": None, "files": {}, "coverage_error": None,
+            "passed_tests": passed_tests, "skipped_tests": skipped_tests,
         }
 
-    return {
-        "exit_code": result.returncode,
-        "status": "passed" if result.returncode == 0 else "failed",
-        "stdout": stdout,
-        "stderr": stderr,
-        "coverage_percent": report["totals"]["percent_covered"],
-        "files": files,
-        "coverage_error": None,
-        "passed_tests": passed_tests,
-        "skipped_tests": skipped_tests
-    }
+        try:
+            #generating a JSON report, excluding the test files themselves
+            coverage_result = subprocess.run(
+                [
+                    sys.executable, "-m", "coverage", "json",
+                    f"--rcfile={rc_file}", "-o", str(report_file),
+                    "--omit=test_*.py,*/test_*.py,*_test.py,*/*_test.py,conftest.py,*/conftest.py,tests/*",
+                ],
+                cwd=project, env=env, capture_output=True, text=True,
+                encoding="utf-8", errors="replace", timeout=30,
+            )
+            if coverage_result.returncode != 0:
+                raise RuntimeError(coverage_result.stderr or coverage_result.stdout
+                                   or "Coverage report could not be generated")
+            outcome["coverage_percent"], outcome["files"] = coverage_data(report_file)
+        except Exception as error:
+            outcome["coverage_error"] = redact_secrets(f"{type(error).__name__}: {error}")
+        return outcome

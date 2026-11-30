@@ -119,6 +119,15 @@ runs pytest and coverage once for the project, then runs the AI step for each
 selected source file. Its results contain the two tool results followed by one
 `llm` result per source file. A failed AI step keeps the tool results.
 
+Once pytest finishes with a valid test-case report, its output and pass/skip
+counts are preserved if coverage JSON generation later times out, cannot start,
+fails or produces unusable data. Coverage is then a failed tool result while the
+completed pytest result retains any failed/skipped-test findings. The aggregator
+reports a partial review. A completed pytest tool result can contain failing
+tests; inspect its findings. Invalid output bytes are replaced for display, and
+source evidence follows Python's newline-based line numbering, including files
+containing form feeds.
+
 The testing agent provides related `test_*.py`, `*_test.py` and `conftest.py` files
 as context. Hidden folders, virtual environments and build outputs are excluded.
 Every file sent needs a `SYNTHETIC` marker in its own directory, including files
