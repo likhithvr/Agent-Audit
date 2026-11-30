@@ -19,6 +19,16 @@ def review_code(tmp_path, code):
     return file, bandit, semgrep
 
 
+@pytest.mark.parametrize("rule, category", [("B324", "weak-cryptography"), ("B306", "insecure-tempfile")])
+def test_existing_bandit_checks_get_stable_shared_categories(tmp_path, rule, category):
+    file = tmp_path / "sample.py"
+    file.write_text("value = 1\n")
+    raw = {"test_id": rule, "line_range": [1], "issue_severity": "MEDIUM", "issue_text": "Existing Bandit warning"}
+    finding = security_reviewer.bandit_finding(raw, str(file))
+    assert finding.category == category
+    assert finding.rule_id == rule and finding.raw == raw
+
+
 def test_security_review_runs_both_scanners(tmp_path):
     file, bandit, semgrep = review_code(tmp_path, UNSAFE_CODE)
 
