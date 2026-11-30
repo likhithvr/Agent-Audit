@@ -130,3 +130,36 @@ def test_trusted_testing_receives_project_once(tmp_path, monkeypatch):
     assert [(r.tool, r.status) for r in testing] == [
         ("pytest", "completed"), ("coverage", "completed"),
         ("llm", "completed"), ("llm", "completed")]
+
+
+def test_aggregator_crash_keeps_all_reviewer_results(tmp_path):
+    source = tmp_path / "bank.py"
+    source.write_text("x = 1\n")
+
+    def crash(results):
+        raise RuntimeError('password="fake-aggregation-secret"')
+
+    result = run_review(tmp_path, [source], handlers=handlers([]), aggregate=crash)
+    assert len(result["results"]) == 4
+    assert all(item.status == "completed" for item in result["results"])
+    assert "fake-aggregation-secret" not in result["aggregation_error"]
+    assert "RuntimeError" in result["aggregation_error"]
+
+
+def test_tools_only_runs_static_reviewers_and_never_calls_ai(tmp_path, monkeypatch):
+    from agentaudit import testing_agent, workflow
+
+    source = tmp_path / "bank.py"
+    source.write_text("x = 1\n")
+    calls = []
+    runs = handlers(calls)
+    for reviewer in ("security", "maintainability", "performance"):
+        monkeypatch.setattr(workflow, f"review_{reviewer}", runs[reviewer])
+    monkeypatch.setattr(testing_agent, "review_test_tools", runs["testing"])
+
+    def refuse(*args):
+        pytest.fail("tools-only mode must never call the model")
+
+    result = run_review(tmp_path, [source], trusted_tests=True, use_ai=False, ask=refuse)
+    assert [name for name, _ in calls] == list(REVIEWERS)
+    assert all(item.status == "completed" and item.tool != "llm" for item in result["results"])

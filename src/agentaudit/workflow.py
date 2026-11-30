@@ -5,10 +5,10 @@ from typing import TypedDict
 from langgraph.graph import END, START, StateGraph
 
 from agentaudit.findings import ReviewResult
-from agentaudit.maintainability_reviewer import maintainability_agent
-from agentaudit.performance_reviewer import performance_agent
+from agentaudit.maintainability_reviewer import maintainability_agent, review_maintainability
+from agentaudit.performance_reviewer import performance_agent, review_performance
 from agentaudit.redaction import hide_text
-from agentaudit.security_reviewer import security_agent
+from agentaudit.security_reviewer import review_security, security_agent
 
 REVIEWERS = ("security", "maintainability", "testing", "performance")
 
@@ -18,6 +18,7 @@ class ReviewState(TypedDict, total=False):
     files: list[str]
     results: list[ReviewResult]
     report: dict
+    aggregation_error: str
 
 
 def failed(reviewer, target, problem, tools=("workflow",)):
@@ -27,7 +28,7 @@ def failed(reviewer, target, problem, tools=("workflow",)):
         for tool in tools]
 
 
-def default_handlers(*, files=(), trusted_tests=False, ask=None, log=None):
+def default_handlers(*, files=(), trusted_tests=False, use_ai=True, ask=None, log=None):
     def testing(project):
         if not trusted_tests:
             return failed("testing", project, ValueError(
@@ -35,13 +36,15 @@ def default_handlers(*, files=(), trusted_tests=False, ask=None, log=None):
                 ("pytest", "coverage"))
         #import only after permission to run project code has been given
         from agentaudit.testing_agent import testing_agent
-        return testing_agent(project, files, trusted_tests=True, ask=ask, log=log)
+        return testing_agent(project, files, trusted_tests=True, use_ai=use_ai, ask=ask, log=log)
 
     return {
-        "security": lambda target: security_agent(target, ask=ask, log=log),
-        "maintainability": lambda target: maintainability_agent(target, ask=ask, log=log),
+        "security": (lambda target: security_agent(target, ask=ask, log=log)) if use_ai else review_security,
+        "maintainability": (lambda target: maintainability_agent(target, ask=ask, log=log))
+        if use_ai else review_maintainability,
         "testing": testing,
-        "performance": lambda target: performance_agent(target, ask=ask, log=log),
+        "performance": (lambda target: performance_agent(target, ask=ask, log=log))
+        if use_ai else review_performance,
     }
 
 
@@ -64,6 +67,18 @@ def reviewer_node(reviewer, handler):
     return run
 
 
+def aggregate_node(aggregate):
+    def run(state):
+        try:
+            report = aggregate(state["results"])
+            if not isinstance(report, dict):
+                raise ValueError("aggregator returned an invalid report")
+            return {"report": report}
+        except Exception as problem:
+            return {"aggregation_error": hide_text(f"{type(problem).__name__}: {problem}", set())}
+    return run
+
+
 def build_workflow(handlers, aggregate=None):
     graph = StateGraph(ReviewState)
     previous = START
@@ -73,7 +88,7 @@ def build_workflow(handlers, aggregate=None):
         graph.add_edge(previous, reviewer)
         previous = reviewer
     if aggregate is not None:
-        graph.add_node("aggregate", lambda state: {"report": aggregate(state["results"])})
+        graph.add_node("aggregate", aggregate_node(aggregate))
         graph.add_edge(previous, "aggregate")
         previous = "aggregate"
     graph.add_edge(previous, END)
@@ -97,9 +112,9 @@ def review_files(project, files):
 
 
 def run_review(project, files, *, handlers=None, aggregate=None,
-               trusted_tests=False, ask=None, log=None):
+               trusted_tests=False, use_ai=True, ask=None, log=None):
     root, selected = review_files(project, files)
     runs = handlers if handlers is not None else default_handlers(
-        files=selected, trusted_tests=trusted_tests, ask=ask, log=log)
+        files=selected, trusted_tests=trusted_tests, use_ai=use_ai, ask=ask, log=log)
     return build_workflow(runs, aggregate).invoke({
         "project": root, "files": selected, "results": []})
