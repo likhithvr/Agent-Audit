@@ -39,7 +39,8 @@ def default_handlers(*, files=(), trusted_tests=False, use_ai=True, ask=None, lo
         return testing_agent(project, files, trusted_tests=True, use_ai=use_ai, ask=ask, log=log)
 
     return {
-        "security": (lambda target: security_agent(target, ask=ask, log=log)) if use_ai else review_security,
+        "security": (lambda target: security_agent(target, ask=ask, log=log)) if use_ai
+        else (lambda target: review_security(target, financial=True)),
         "maintainability": (lambda target: maintainability_agent(target, ask=ask, log=log))
         if use_ai else review_maintainability,
         "testing": testing,

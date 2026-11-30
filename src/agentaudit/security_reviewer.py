@@ -1,6 +1,7 @@
 from agentaudit.ai_step import add_ai_review
 from agentaudit.bandit_runner import run_bandit
 from agentaudit.findings import Finding
+from agentaudit.financial_reviewer import review_financial
 from agentaudit.review_tool import review_with, source_code
 from agentaudit.semgrep_runner import run_semgrep
 
@@ -84,16 +85,19 @@ def semgrep_finding(raw, target):
     )
 
 
-def review_security(target):
+def review_security(target, *, financial=False):
     #this function reviews one file with both scanners and keeps their results separate
     target = str(target)
 
-    return [
+    results = [
         review_with("security", "bandit", run_bandit, bandit_finding, target),
         review_with("security", "semgrep", run_semgrep, semgrep_finding, target),
     ]
+    if financial:
+        results.append(review_financial(target))
+    return results
 
 
 def security_agent(target, ask=None, log=None):
     #the security reviewer agent: its tools first, then the ai step
-    return add_ai_review("security", target, review_security(target), ask=ask, log=log)
+    return add_ai_review("security", target, review_security(target, financial=True), ask=ask, log=log)
