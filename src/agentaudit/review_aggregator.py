@@ -1,7 +1,9 @@
-from agentaudit.findings import ReviewResult
+from agentaudit.findings import ReviewResult, Finding
 import re
 import json
 from pydantic import BaseModel
+from pathlib import Path
+from datetime import date, datetime
 
 SEVERITY_ORDER = {
     "critical": 0,
@@ -12,8 +14,11 @@ SEVERITY_ORDER = {
 
 
 SECRET_PATTERN = re.compile(
-    r"""(?i)(['"]?\b(?:password|passwd|pwd|api[_-]?key|client[_-]?secret|access[_-]?token|secret|token)\b['"]?\s*[:=]\s*)"""
-    r"""(?:(['"])[^\r\n]*?\2|[^\s,;]+)"""
+    r"""(?i)(\b[A-Za-z0-9_]*(?:password|passwd|pwd|api[_-]?key|client[_-]?secret|access[_-]?token|secret|token|private[_-]?key)\b['"]?\s*[:=]\s*)(?:(['"])[^\r\n]*?\2|[^\s,;)\]}'"]+)"""
+)
+
+URL_PASSWORD_PATTERN = re.compile(
+    r"(://[^/\s:@'\"]*:)[^/\s@'\"]+(@)"
 )
 
 BEARER_PATTERN = re.compile(
@@ -44,51 +49,71 @@ def redact_secrets(text):
         text,
     )
 
+    text = URL_PASSWORD_PATTERN.sub(
+        lambda match: (
+            match.group(1) + "[REDACTED]" + match.group(2)
+        ),
+        text,
+    )
+
     return text
 
 
+
+
 def group_findings(findings):
-    #grouping related findings without removing the originals
+    #group findings with matching categories and overlapping lines
 
     groups = []
-    group_lookup = {}
 
     for finding in findings:
-
-        #should only group findings with a known category and line
-        key = None
+        matching_group = None
 
         if finding.category and finding.line is not None:
-            key = (
-                finding.file,
-                finding.line,
-                finding.category,
-            )
+            start = finding.line
+            end = finding.end_line or finding.line
 
-        if key is not None and key in group_lookup:
-            group = group_lookup[key]
-            group["reported_by"].append(finding)
+            for group in groups:
+                if (
+                    group["file"] != finding.file
+                    or group["category"] != finding.category
+                ):
+                    continue
 
-        else:
-            group = {
+                #check whether the new finding overlaps every source already grouped with this issue
+                overlaps = all(
+                    previous.line is not None
+                    and previous.line <= end
+                    and start <= (previous.end_line or previous.line)
+                    for previous in group["reported_by"]
+                )
+
+                if overlaps:
+                    matching_group = group
+                    break
+
+        if matching_group is None:
+            matching_group = {
                 "file": finding.file,
                 "line": finding.line,
                 "category": finding.category,
                 "severity": finding.severity,
-                "reported_by": [finding],
+                "reported_by": [],
             }
+            groups.append(matching_group)
 
-            groups.append(group)
+        matching_group["reported_by"].append(finding)
 
-            if key is not None:
-                group_lookup[key] = group
-
-        #using the highest severity reported for this issue
-        group["severity"] = min(
-            (item.severity for item in group["reported_by"]),
-            key=lambda severity: SEVERITY_ORDER[severity])
+        matching_group["severity"] = min(
+            (
+                item.severity
+                for item in matching_group["reported_by"]
+            ),
+            key=lambda severity: SEVERITY_ORDER[severity],
+        )
 
     return groups
+
 
 
 def find_disagreements(groups):
@@ -137,13 +162,22 @@ def aggregate_reviews(results: list[ReviewResult], expected_tools=None, *, revie
     findings = []
     failed_tools = []
 
+    #converting date objects to ISO 8601 strings
+    if isinstance(run_time, (datetime, date)):
+        run_time = run_time.isoformat()
+
     for result in results:
         #collects findings from every reviewer
         findings.extend(result.findings)
 
         #keeps track of tools that could not complete
         if result.status == "failed":
-            failed_tools.append(result)
+            failed_tools.append({
+                "reviewer": result.reviewer,
+                "tool": result.tool,
+                "file": result.file or reviewed_target,
+                "error": result.error,
+    })
 
      #tracking every expected tool, including those that never ran
     if expected_tools is None:
@@ -234,6 +268,135 @@ def aggregate_reviews(results: list[ReviewResult], expected_tools=None, *, revie
             "decision": "waiting for human review"},
     }
 
+
+def verify_source_evidence(finding, reviewed_target):
+    #verifies that evidence matches the actual reviewed source file
+
+    if not finding.evidence or finding.line is None or not reviewed_target:
+        return False
+
+    target = Path(reviewed_target).resolve()
+    reported_file = Path(finding.file)
+
+    #locating the reported file
+    if target.is_file():
+        if reported_file.is_absolute():
+            source = reported_file.resolve()
+        elif reported_file.resolve() == target:
+            source = target
+        else:
+            source = (target.parent / reported_file).resolve()
+
+        if source != target:
+            return False
+
+    elif target.is_dir():
+        source = (
+            reported_file
+            if reported_file.is_absolute()
+            else target / reported_file
+        ).resolve()
+
+        #do not read files outside the reviewed project
+        if not source.is_relative_to(target):
+            return False
+    else:
+        return False
+
+    if not source.is_file():
+        return False
+
+    try:
+        lines = source.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeError):
+        return False
+
+    evidence_lines = finding.evidence.splitlines()
+
+    if not evidence_lines:
+        return False
+
+    #some reviewers format evidence as "12: code here"
+    numbered = [
+        re.fullmatch(r"(\d+):\s?(.*)", line)
+        for line in evidence_lines
+    ]
+
+    if all(numbered):
+        # first quoted line must match the finding's location
+        if int(numbered[0].group(1)) != finding.line:
+            return False
+
+        for match in numbered:
+            number = int(match.group(1))
+            quoted_code = match.group(2)
+
+            if number < 1 or number > len(lines):
+                return False
+
+            if quoted_code.strip() != lines[number - 1].strip():
+                return False
+
+        return True
+
+    #other reviewers provide ordinary source-code snippets
+    start = finding.line - 1
+
+    if finding.end_line is not None:
+        end = finding.end_line
+    else:
+        end = start + len(evidence_lines)
+
+    if start < 0 or end > len(lines):
+        return False
+
+    actual_code = "\n".join(lines[start:end])
+
+    return finding.evidence.strip() == actual_code.strip()
+
+
+def display_target(target):
+    #returns a readable project name without exposing absolute paths
+
+    if not target:
+        return "Not provided"
+
+    path = Path(target)
+
+    if path.is_absolute():
+        return path.name
+
+    return str(path)
+
+
+def display_file_path(filename, reviewed_target):
+    #displays a filename relative to the reviewed project
+
+    if not filename:
+        return "Not provided"
+
+    path = Path(filename)
+
+    #relative filenames can already be displayed safely
+    if not path.is_absolute():
+        return path.as_posix()
+
+    if reviewed_target:
+        target = Path(reviewed_target).resolve()
+
+        #review can target either a file or a directory
+        root = target if target.is_dir() else target.parent
+
+        try:
+            return path.resolve().relative_to(root).as_posix()
+        except ValueError:
+            #don't expose unrelated filesystem locations
+            return "[outside reviewed target]"
+
+    #without a known project root, display only the filename
+    return path.name
+
+
 def format_report(report):
     #converting aggregated findings into a readable text report
 
@@ -243,7 +406,7 @@ def format_report(report):
     lines = [
         "AgentAudit Review Report",
         "========================",
-        f"Reviewed: {redact_secrets(report['metadata']['target'] or 'Not provided')}",
+        f"Reviewed: {redact_secrets(display_target(report['metadata']['target']))}",
         f"Commit: {redact_secrets(report['metadata']['commit'] or 'Not provided')}",
         f"Run time: {redact_secrets(report['metadata']['run_time'] or 'Not provided')}",
         f"Decision: {report['metadata']['decision']}",
@@ -276,13 +439,24 @@ def format_report(report):
     lines.extend(["", "Failed Tools:"])
 
     #reporting tool execution failures
-    if report["failed_tools"]:
-        for result in report["failed_tools"]:
-            lines.append(
-                f"- {result.reviewer}/{result.tool}: {redact_secrets(result.error)}"
-            )
-    else:
-        lines.append("- None")
+    for failed in report["failed_tools"]:
+        filename = failed.get("file")
+
+        if filename:
+            target = report["metadata"]["target"]
+
+            if target and Path(filename).resolve() == Path(target).resolve():
+                location = display_target(target)
+            else:
+                location = display_file_path(filename, target)
+        else:
+            location = "Unknown target"
+
+        lines.append(
+            f"- {failed['reviewer']}/{failed['tool']} "
+            f"({location}): "
+            f"{redact_secrets(failed['error'] or 'Unknown error')}"
+        )
 
     lines.extend(["", "Disagreements:"])
 
@@ -290,7 +464,10 @@ def format_report(report):
         lines.append("- None")
 
     for disagreement in report["disagreements"]:
-        location = disagreement["file"]
+        location = display_file_path(
+            disagreement["file"],
+            report["metadata"]["target"],
+        )
 
         if disagreement["line"] is not None:
             location += f":{disagreement['line']}"
@@ -328,7 +505,12 @@ def format_report(report):
         #using the first finding's message as the issue heading
         main_finding = group["reported_by"][0]
 
-        location = redact_secrets(group["file"])
+        location = redact_secrets(
+            display_file_path(
+                group["file"],
+                report["metadata"]["target"])
+        )
+
         if group["line"] is not None:
             location += f":{group['line']}"
 
@@ -351,10 +533,18 @@ def format_report(report):
             ])
 
             if finding.evidence:
-                lines.append("     Evidence:")
+                if verify_source_evidence(
+                    finding,
+                    report["metadata"]["target"],
+                ):
+                    lines.append("     Evidence:")
 
-                for evidence_line in redact_secrets(finding.evidence).splitlines():
-                    lines.append(f"        {evidence_line}")
+                    for evidence_line in redact_secrets(finding.evidence).splitlines():
+                        lines.append(f"        {evidence_line}")
+                else:
+                    lines.append(
+                        "     Evidence: [unverified - source does not match or is unavailable]"
+                    )
 
             if finding.ai_note:
                 lines.append(
@@ -364,42 +554,83 @@ def format_report(report):
     return "\n".join(lines)
 
 
-def sanitize_report_data(value):
-    #converting report data into a redacted, JSON-safe format
 
-    #converting Pydantic objects into ordinary dictionaries
+def sanitize_report_data(value, reviewed_target=None):
+    #converts report data into a redacted, JSON-safe format
+
+    #verifying source evidence before exporting a Finding
+    if isinstance(value, Finding):
+        cleaned = value.model_dump(mode="json")
+
+        if value.evidence and not verify_source_evidence(
+            value, reviewed_target
+        ):
+            cleaned["evidence"] = (
+                "[unverified - source does not match or is unavailable]"
+            )
+
+        return sanitize_report_data(cleaned, reviewed_target)
+
+    #converting pydantic objects while preserving nested Finding objects
     if isinstance(value, BaseModel):
-        return sanitize_report_data(value.model_dump(mode="json"))
+        return sanitize_report_data(
+            {
+                name: getattr(value, name)
+                for name in type(value).model_fields
+            },
+            reviewed_target,
+        )
 
     #recursively sanitizing dictionaries
     if isinstance(value, dict):
         cleaned = {}
 
         for key, item in value.items():
-            #raw scanner data can contain unrecognized secrets
-            #keep it internally, but do not include it in exports
             if key == "raw":
                 continue
 
-            cleaned[str(key)] = sanitize_report_data(item)
+            #hiding absolute paths in file references
+            if key == "file" and isinstance(item, str):
+                cleaned[key] = redact_secrets(
+                    display_file_path(item, reviewed_target)
+                )
+
+            #hiding the full reviewed-project path
+            elif key == "target" and isinstance(item, str):
+                cleaned[key] = redact_secrets(
+                    display_target(item)
+                )
+
+            else:
+                cleaned[str(key)] = sanitize_report_data(
+                    item, reviewed_target
+                )
 
         return cleaned
 
     #recursively sanitizing lists and tuples
     if isinstance(value, (list, tuple)):
-        return [sanitize_report_data(item) for item in value]
+        return [
+            sanitize_report_data(item, reviewed_target)
+            for item in value
+        ]
 
-    #hiding recognizable secrets in text
+    #redacting recognizable secrets
     if isinstance(value, str):
         return redact_secrets(value)
 
-    #numbers, booleans, and None need no conversion
     return value
 
 
-def export_report_json(report):
-   #generating a redacted JSON version of the review report
 
-    safe_report = sanitize_report_data(report)
+def export_report_json(report):
+    #generates a redacted JSON version of the review report
+
+    reviewed_target = report.get("metadata", {}).get("target")
+
+    safe_report = sanitize_report_data(
+        report,
+        reviewed_target=reviewed_target,
+    )
 
     return json.dumps(safe_report, indent=2)

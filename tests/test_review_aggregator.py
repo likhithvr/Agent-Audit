@@ -1,6 +1,7 @@
 from agentaudit.findings import Finding, ReviewResult
 from agentaudit.review_aggregator import aggregate_reviews, format_report, export_report_json
 import json
+from datetime import datetime, timezone
 
 
 def test_aggregator_combines_and_sorts_findings():
@@ -95,8 +96,10 @@ def test_aggregator_tracks_severity_and_failed_tools():
 
     #failed tool is reported separately
     assert len(report["failed_tools"]) == 1
-    assert report["failed_tools"][0].tool == "radon"
-    assert report["failed_tools"][0].error == "Timeout during analysis"
+    assert report["failed_tools"][0]["tool"] == "radon"
+    assert report["failed_tools"][0]["error"] == "Timeout during analysis"
+    assert report["failed_tools"][0]["error"] == "Timeout during analysis"
+    assert report["failed_tools"][0]["file"] is None
 
 
 def test_aggregator_tracks_ai_and_tool_findings():
@@ -150,7 +153,16 @@ def test_aggregator_tracks_ai_and_tool_findings():
     assert ai_finding in report["findings"]
 
 
-def test_aggregator_formats_report():
+def test_aggregator_formats_report(tmp_path):
+
+    #creating a real source file so evidence can be verified
+    source = tmp_path / "script.py"
+
+    source.write_text(
+        "# Example source\n" * 10
+        + "def run_command(command):\n"
+        + "    subprocess.run(command, shell=True)\n"
+    )
 
     finding = Finding(
         reviewer="security",
@@ -179,10 +191,10 @@ def test_aggregator_formats_report():
         error="Ruff timed out",
     )
 
-    report = aggregate_reviews([
-        successful_result,
-        failed_result,
-    ])
+    report = aggregate_reviews(
+    [successful_result, failed_result],
+    reviewed_target=str(tmp_path),
+)
 
     text = format_report(report)
 
@@ -728,3 +740,392 @@ def test_aggregator_reports_ai_false_positive():
     #the original tool finding is still preserved
     assert report["total_findings"] == 1
     assert report["findings"][0].source == "tool"
+
+def test_aggregator_hides_secrets_in_all_outputs():
+
+    secret = "fake-db-secret-789"
+    url_password = "fake-url-password-456"
+
+    finding = Finding(
+        reviewer="security",
+        tool="bandit",
+        rule_id="B105",
+        severity="high",
+        message=f"DATABASE_PASSWORD={secret}",
+        file="config.py",
+        line=12,
+        evidence=(
+            f'12: DATABASE_PASSWORD = "{secret}"\n'
+            f'13: url = "postgres://user:{url_password}@localhost/db"'
+        ),
+        raw={"secret_value": secret},
+    )
+
+    failed_result = ReviewResult(
+        reviewer="maintainability",
+        tool="ruff",
+        status="failed",
+        error=f"Failed with DATABASE_PASSWORD={secret}",
+    )
+
+    report = aggregate_reviews([
+        ReviewResult(
+            reviewer="security",
+            tool="bandit",
+            status="completed",
+            findings=(finding,),
+        ),
+        failed_result,
+    ])
+
+    text = format_report(report)
+    json_output = export_report_json(report)
+
+    #neither output should reveal either secret
+    for output in (text, json_output):
+        assert secret not in output
+        assert url_password not in output
+
+    #useful information should remain visible
+    assert "B105" in text
+    assert "config.py:12" in text
+
+
+def test_aggregator_groups_overlapping_line_ranges():
+
+    bandit = Finding(
+        reviewer="security",
+        tool="bandit",
+        rule_id="B602",
+        severity="high",
+        message="Potential shell injection.",
+        file="payment.py",
+        line=10,
+        end_line=12,
+        category="command-injection",
+    )
+
+    semgrep = Finding(
+        reviewer="security",
+        tool="semgrep",
+        rule_id="shell-injection",
+        severity="critical",
+        message="Unsafe shell execution.",
+        file="payment.py",
+        line=11,
+        end_line=11,
+        category="command-injection",
+    )
+
+    #separate issue of the same category
+    another_issue = Finding(
+        reviewer="security",
+        tool="bandit",
+        rule_id="B602",
+        severity="high",
+        message="Another unsafe command.",
+        file="payment.py",
+        line=15,
+        category="command-injection",
+    )
+
+    results = [
+        ReviewResult(
+            reviewer="security",
+            tool="bandit",
+            status="completed",
+            findings=(bandit, another_issue),
+        ),
+        ReviewResult(
+            reviewer="security",
+            tool="semgrep",
+            status="completed",
+            findings=(semgrep,),
+        ),
+    ]
+
+    report = aggregate_reviews(results)
+
+    #three original findings must be preserved
+    assert report["total_findings"] == 3
+
+    #but they represent two issues
+    assert len(report["groups"]) == 2
+
+    first_group = report["groups"][0]
+
+    assert len(first_group["reported_by"]) == 2
+    assert bandit in first_group["reported_by"]
+    assert semgrep in first_group["reported_by"]
+    assert first_group["severity"] == "critical"
+
+    #unrelated issue must remain separate
+    assert len(report["groups"][1]["reported_by"]) == 1
+    assert another_issue in report["groups"][1]["reported_by"]
+
+
+def test_report_rejects_fake_source_evidence(tmp_path):
+    #creating a real source file
+    source = tmp_path / "payment.py"
+    source.write_text(
+        "def charge():\n"
+        "    return 42\n"
+    )
+
+    #simulating an AI finding that quotes nonexistent code
+    fake_finding = Finding(
+        reviewer="security",
+        tool="llm",
+        source="ai",
+        rule_id="AI_SECURITY_001",
+        severity="high",
+        message="Potential command injection.",
+        file=str(source),
+        line=2,
+        evidence="2: subprocess.run(user_input, shell=True)",
+    )
+
+    result = ReviewResult(
+        reviewer="security",
+        tool="llm",
+        status="completed",
+        findings=(fake_finding,),
+    )
+
+    report = aggregate_reviews(
+        [result],
+        reviewed_target=str(tmp_path),
+    )
+
+    text = format_report(report)
+
+    #fake source code must not be displayed as evidence
+    assert "subprocess.run(user_input, shell=True)" not in text
+
+    #report must explain that the evidence was unverified
+    assert "unverified" in text.lower()
+
+
+def test_json_export_rejects_fake_source_evidence(tmp_path):
+    #creating a real source file
+    source = tmp_path / "payment.py"
+    source.write_text(
+        "def charge():\n"
+        "    return 42\n"
+    )
+
+    #creating an AI finding with fabricated evidence
+    fake_finding = Finding(
+        reviewer="security",
+        tool="llm",
+        source="ai",
+        rule_id="AI_SECURITY_001",
+        severity="high",
+        message="Potential command injection.",
+        file=str(source),
+        line=2,
+        evidence="2: subprocess.run(user_input, shell=True)",
+    )
+
+    result = ReviewResult(
+        reviewer="security",
+        tool="llm",
+        status="completed",
+        findings=(fake_finding,),
+    )
+
+    report = aggregate_reviews(
+        [result],
+        reviewed_target=str(tmp_path),
+    )
+
+    #exporting the report as JSON
+    json_text = export_report_json(report)
+    exported = json.loads(json_text)
+
+    #fabricated code must not appear anywhere in the export
+    assert "subprocess.run(user_input, shell=True)" not in json_text
+
+    #both representations of the finding must flag the evidence
+    assert "unverified" in exported["findings"][0]["evidence"].lower()
+
+    assert "unverified" in (
+        exported["groups"][0]["reported_by"][0]["evidence"].lower()
+    )
+
+    #original issue should still be preserved
+    assert exported["total_findings"] == 1
+    assert exported["findings"][0]["rule_id"] == "AI_SECURITY_001"
+
+
+def test_json_export_preserves_real_source_evidence(tmp_path):
+    #createing a real source file
+    source = tmp_path / "payment.py"
+    source.write_text(
+        "def charge():\n"
+        "    return 42\n"
+    )
+
+    finding = Finding(
+        reviewer="security",
+        tool="llm",
+        source="ai",
+        rule_id="AI_SECURITY_001",
+        severity="medium",
+        message="Example finding with valid evidence.",
+        file="payment.py",
+        line=2,
+        evidence="2: return 42",
+    )
+
+    result = ReviewResult(
+        reviewer="security",
+        tool="llm",
+        status="completed",
+        findings=(finding,),
+    )
+
+    report = aggregate_reviews(
+        [result],
+        reviewed_target=str(tmp_path),
+    )
+
+    exported = json.loads(export_report_json(report))
+
+    #genuine evidence should remain available
+    assert exported["findings"][0]["evidence"] == "2: return 42"
+
+    #grouped representation must preserve it too
+    assert (
+        exported["groups"][0]["reported_by"][0]["evidence"]
+        == "2: return 42"
+    )
+
+
+def test_reports_hide_absolute_file_paths(tmp_path):
+    # creating a sample project
+    project = tmp_path / "sample_project"
+    project.mkdir()
+
+    source = project / "payments.py"
+    source.write_text(
+        "def charge():\n"
+        "    return 42\n"
+    )
+
+    #creating a finding with an absolute file path
+    finding = Finding(
+        reviewer="security",
+        tool="bandit",
+        rule_id="B602",
+        severity="high",
+        message="Example security finding.",
+        file=str(source),
+        line=2,
+        evidence="2: return 42",
+    )
+
+    result = ReviewResult(
+        reviewer="security",
+        tool="bandit",
+        status="completed",
+        file=str(source),
+        findings=(finding,),
+    )
+
+    report = aggregate_reviews(
+        [result],
+        reviewed_target=str(project),
+    )
+
+    text = format_report(report)
+    json_text = export_report_json(report)
+    exported = json.loads(json_text)
+
+    #neither report should expose local absolute paths
+    assert str(tmp_path) not in text
+    assert str(tmp_path) not in json_text
+
+    #relative filename must remain visible
+    assert "payments.py:2" in text
+    assert exported["findings"][0]["file"] == "payments.py"
+    assert exported["groups"][0]["file"] == "payments.py"
+
+    #reviewed project should have a readable name
+    assert exported["metadata"]["target"] == "sample_project"
+
+    #genuine evidence should remain available
+    assert exported["findings"][0]["evidence"] == "2: return 42"
+
+    #original data remains unchanged internally
+    assert report["findings"][0].file == str(source)
+
+
+def test_aggregator_handles_datetime_run_time():
+    #simulating a datetime supplied by the orchestrator
+    run_time = datetime(
+        2026, 11, 30, 14, 45,
+        tzinfo=timezone.utc,
+    )
+
+    result = ReviewResult(
+        reviewer="security",
+        tool="bandit",
+        status="completed",
+        findings=(),
+    )
+
+    report = aggregate_reviews(
+        [result],
+        run_time=run_time,
+    )
+
+    #both report formats must handle the datetime
+    text = format_report(report)
+    json_text = export_report_json(report)
+
+    exported = json.loads(json_text)
+
+    expected = "2026-11-30T14:45:00+00:00"
+
+    #dates should be readable and consistent
+    assert expected in text
+    assert exported["metadata"]["run_time"] == expected
+
+
+def test_failed_review_identifies_target_file(tmp_path):
+    #creating a real file to review
+    source = tmp_path / "payments.py"
+    source.write_text(
+        "def charge():\n"
+        "    return 42\n"
+    )
+
+    #simulating a reviewer failing without recording its file
+    failed_result = ReviewResult(
+        reviewer="maintainability",
+        tool="ruff",
+        status="failed",
+        error="Ruff timed out",
+        file=None,
+    )
+
+    report = aggregate_reviews(
+        [failed_result],
+        reviewed_target=str(source),
+    )
+
+    text = format_report(report)
+    exported = json.loads(export_report_json(report))
+
+    #readable report must identify the failed target
+    assert "- maintainability/ruff (payments.py): Ruff timed out" in text
+    assert "Ruff timed out" in text
+
+    #structured output must identify it too
+    assert exported["failed_tools"][0]["file"] == "payments.py"
+
+    #failure must remain correctly classified
+    assert exported["failed_tools"][0]["tool"] == "ruff"
+    assert exported["failed_tools"][0]["error"] == "Ruff timed out"
+
