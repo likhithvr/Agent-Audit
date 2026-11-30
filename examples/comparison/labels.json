@@ -1,0 +1,14 @@
+{
+  "files": {
+    "unsafe_search.py": [
+      {
+        "id": "search-sql",
+        "category": "sql-injection",
+        "start": 2,
+        "end": 3,
+        "note": "the name is joined into the query on line 2, which runs on line 3"
+      }
+    ],
+    "safe_search.py": []
+  }
+}
