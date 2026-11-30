@@ -36,7 +36,8 @@ def redact_secrets(text):
         text,
     )
 
-    return text
+    # Standalone test results use this helper before the AI/export filters run.
+    return URL_PASSWORD.sub(r"\1[REDACTED]\2", text)
 
 
 
