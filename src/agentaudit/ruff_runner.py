@@ -13,8 +13,9 @@ from agentaudit.semgrep_runner import check_source
 RULES = ("C901", "PLR0911", "PLR0912", "PLR0913", "PLR0915")
 
 
-def run_ruff(target):
-    #this function will run ruff on one Python file and return its findings
+def run_ruff(target, rules=RULES):
+    #this function will run ruff on one Python file and return its findings.
+    #other reviewers can ask for different checks
 
     target_path = Path(target)
 
@@ -42,7 +43,7 @@ def run_ruff(target):
         #only a lone "_" is skipped, so renaming inputs to "_a" cannot hide them
         "--config", "lint.dummy-variable-rgx='^_$'",
         "--output-format", "json",
-        "--select", ",".join(RULES),
+        "--select", ",".join(rules),
         "--", str(target_path),
     ]
 
@@ -75,7 +76,7 @@ def run_ruff(target):
         raise RuntimeError(f"Ruff returned unexpected output: {error!r}") from error
 
     #anything outside the selected checks, such as a syntax error, means the scan failed
-    if any(code not in RULES for code in found_codes):
+    if any(code not in rules for code in found_codes):
         raise RuntimeError(f"Scan errors: {findings}")
 
     return findings

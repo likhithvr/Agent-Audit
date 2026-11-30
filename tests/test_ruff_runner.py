@@ -141,3 +141,18 @@ def test_ruff_problems_are_not_clean(tmp_path, monkeypatch, problem, message):
 
     with pytest.raises(RuntimeError, match=message):
         run_ruff(str(file))
+
+
+def test_other_checks_can_be_selected(tmp_path):
+    file = tmp_path / "payments.py"
+    file.write_text(
+        "def large(values, a, b, c, d, e, f):\n"
+        "    result = []\n"
+        "    for value in values:\n"
+        "        if value:  # noqa\n"
+        "            result.append(value)\n"
+        "    return result\n",
+        encoding="utf-8")
+
+    assert [item["code"] for item in run_ruff(str(file), ("PERF401",))] == ["PERF401"]
+    assert [item["code"] for item in run_ruff(str(file))] == ["PLR0913"]
