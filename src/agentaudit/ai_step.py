@@ -14,7 +14,6 @@ from agentaudit.redaction import hide_in_source, hide_text
 # a folder must hold a file with this name before its code may leave the computer
 MARKER_FILE = "SYNTHETIC"
 MAX_CHARACTERS = 60_000
-FALSE_ALARM = "Likely false alarm: "
 
 # what each reviewer agent looks for, and the categories it may use. a category
 # that a tool also uses has the same name, so the two can be grouped
@@ -162,7 +161,7 @@ def check_finding(item, lines, categories):
 
 def add_notes(tool_results, tool_findings, notes, values, record):
     #notes are attached to copies. a tool finding is never removed or changed otherwise
-    written = {}
+    written, doubted = {}, set()
 
     for item in notes:
         try:
@@ -175,8 +174,9 @@ def add_notes(tool_results, tool_findings, notes, values, record):
             record["rejected"].append({"item": "note", "reason": "no such tool finding"})
             continue
 
-        text = (FALSE_ALARM if note.likely_false_alarm else "") + hide_text(note.note, values)
-        written.setdefault(note.finding, []).append(text)
+        written.setdefault(note.finding, []).append(hide_text(note.note, values))
+        if note.likely_false_alarm:
+            doubted.add(note.finding)
 
     keys = iter(tool_findings)
     updated = []
@@ -184,8 +184,11 @@ def add_notes(tool_results, tool_findings, notes, values, record):
     for result in tool_results:
         findings = []
         for finding in result.findings:
-            texts = written.get(next(keys))
-            findings.append(finding.model_copy(update={"ai_note": " ".join(texts)}) if texts else finding)
+            key = next(keys)
+            if key in written:
+                finding = finding.model_copy(update={
+                    "ai_note": " ".join(written[key]), "likely_false_positive": key in doubted})
+            findings.append(finding)
         updated.append(result.model_copy(update={"findings": tuple(findings)}))
 
     return updated

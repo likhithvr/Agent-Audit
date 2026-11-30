@@ -183,10 +183,27 @@ def test_notes_are_added_without_removing_any_tool_finding(tmp_path):
 
     assert [result.tool for result in results] == ["bandit", "semgrep", "llm"]
     assert results[0].findings[0].ai_note == "Check the amount."
-    assert results[1].findings[0].ai_note == "Likely false alarm: The value is fixed."
+    assert results[1].findings[0].ai_note == "The value is fixed."
+    assert [result.findings[0].likely_false_positive for result in results[:2]] == [False, True]
     for before, after in zip(tools, results):
-        assert after.findings[0].model_copy(update={"ai_note": None}) == before.findings[0]
+        unmarked = after.findings[0].model_copy(
+            update={"ai_note": None, "likely_false_positive": False})
+        assert unmarked == before.findings[0]
     assert len(record["rejected"]) == 2
+
+
+def test_one_doubting_note_marks_the_finding_even_after_another_note(tmp_path):
+    file = synthetic_file(tmp_path)
+    notes = [
+        {"finding": "T1", "likely_false_alarm": False, "note": "Check the amount."},
+        {"finding": "T1", "likely_false_alarm": True, "note": "The amount is checked earlier."},
+    ]
+
+    results, _, _ = review(file, model(answer(notes=notes)), [tool_result(file)])
+
+    finding, = results[0].findings
+    assert finding.likely_false_positive
+    assert finding.ai_note == "Check the amount. The amount is checked earlier."
 
 
 def test_the_model_is_told_the_tool_findings(tmp_path):
