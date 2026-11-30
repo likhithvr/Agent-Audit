@@ -86,7 +86,7 @@ def restore_notes(results, updated, positions):
     return restored
 
 
-def testing_agent(project, files, *, trusted_tests=False, ask=None, log=None):
+def testing_agent(project, files, *, trusted_tests=False, use_ai=True, ask=None, log=None):
     project = Path(project).resolve()
     if not trusted_tests:
         return failures(project, ValueError("only execute trusted sample projects"))
@@ -97,6 +97,8 @@ def testing_agent(project, files, *, trusted_tests=False, ask=None, log=None):
         tools = normalize_results(review_test_tools(str(project)), project)
     except Exception as problem:
         tools = failures(project, problem)
+    if not use_ai:
+        return tools
     try:
         context = related_tests(project)
     except Exception as problem:

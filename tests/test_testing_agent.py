@@ -203,3 +203,15 @@ def test_notes_for_each_source_are_kept_without_duplicating_tool_findings(projec
     assert len(results[1].findings) == 2
     assert [finding.ai_note for finding in results[1].findings] == ["Check bank.py", "Check fees.py"]
     assert all(finding.ai_note is None for finding in original[1].findings)
+
+
+def test_tools_only_does_not_require_synthetic_context_or_a_model(project, monkeypatch):
+    (project / "SYNTHETIC").unlink()
+    monkeypatch.setattr(agent, "review_test_tools", tools)
+
+    def refuse(*args):
+        pytest.fail("tools-only mode must never call the model")
+
+    results = agent.testing_agent(project, ["bank.py"], trusted_tests=True, use_ai=False, ask=refuse)
+    assert [item.tool for item in results] == ["pytest", "coverage"]
+    assert all(item.status == "completed" for item in results)
