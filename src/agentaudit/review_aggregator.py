@@ -7,7 +7,9 @@ import unicodedata
 from pydantic import BaseModel
 from pathlib import Path
 from datetime import date, datetime
-from agentaudit.redaction import hide_in_source, hide_text
+from agentaudit.redaction import (
+    BEARER_PATTERN, HIDDEN, PRIVATE_KEY_PATTERN, REDACTED, hide_in_source, hide_text,
+    redact_secrets)
 
 SEVERITY_ORDER = {
     "critical": 0,
@@ -16,52 +18,8 @@ SEVERITY_ORDER = {
     "low": 3,
 }
 
-
-SECRET_PATTERN = re.compile(
-    r"""(?i)(\b[A-Za-z0-9_]*(?:password|passwd|pwd|api[_-]?key|client[_-]?secret|access[_-]?token|secret|token|private[_-]?key)\b['"]?\s*[:=]\s*)(?:(['"])[^\r\n]*?\2|[^\s,;)\]}'"]+)"""
-)
-
-URL_PASSWORD_PATTERN = re.compile(
-    r"(://[^/\s:@'\"]*:)[^/\s@'\"]+(@)"
-)
-
-BEARER_PATTERN = re.compile(
-    r"(?i)(\bBearer\s+)[A-Za-z0-9._~+/\-=]+"
-)
-
-PRIVATE_KEY_PATTERN = re.compile(
-    r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
-    re.DOTALL,
-)
-
-
-def redact_secrets(text):
-    #hides common secret values before displaying them
-
-    if text is None:
-        return None
-
-    text = hide_text(str(text), set())
-    text = PRIVATE_KEY_PATTERN.sub("[REDACTED PRIVATE KEY]", text)
-
-    text = SECRET_PATTERN.sub(
-        lambda match: match.group(1) + "[REDACTED]",
-        text,
-    )
-
-    text = BEARER_PATTERN.sub(
-        lambda match: match.group(1) + "[REDACTED]",
-        text,
-    )
-
-    text = URL_PASSWORD_PATTERN.sub(
-        lambda match: (
-            match.group(1) + "[REDACTED]" + match.group(2)
-        ),
-        text,
-    )
-
-    return text
+# enough of a failed test's output to show what went wrong
+TOOL_OUTPUT_LINES = 30
 
 
 def escape_text(value):
@@ -360,7 +318,7 @@ def evidence_source_path(finding, reviewed_target):
 
 def canonical_quote(text):
     #secret placeholders can differ between the reviewers
-    return redact_secrets(text).strip()
+    return redact_secrets(text).replace(HIDDEN, REDACTED).strip()
 
 
 def source_view(source):
@@ -436,6 +394,11 @@ def source_evidence(finding, reviewed_target):
     if canonical_quote(finding.evidence) not in expected:
         return None
     return "\n".join(hidden[start:end]).strip()
+
+
+def is_tool_output(finding):
+    #output from running a tool, such as a failed test, is not a quote of the source
+    return finding.source == "tool" and finding.line is None
 
 
 def verify_source_evidence(finding, reviewed_target):
@@ -621,7 +584,13 @@ def format_report(report):
                 f"     Message: {display_text(finding.message)}",
             ])
 
-            if finding.evidence:
+            if finding.evidence and is_tool_output(finding):
+                lines.append("     Tool output (last lines):")
+                output = redact_secrets(finding.evidence).rstrip("\n").split("\n")
+                for output_line in output[-TOOL_OUTPUT_LINES:]:
+                    lines.append(f"        {escape_text(output_line)}")
+
+            elif finding.evidence:
                 verified = source_evidence(finding, report["metadata"]["target"])
                 if verified is not None:
                     lines.append("     Evidence:")
@@ -649,7 +618,9 @@ def sanitize_report_data(value, reviewed_target=None):
     if isinstance(value, Finding):
         cleaned = value.model_dump(mode="json")
         evidence = cleaned.pop("evidence")
-        if value.evidence:
+        if value.evidence and is_tool_output(value):
+            evidence = redact_secrets(value.evidence)
+        elif value.evidence:
             verified = source_evidence(value, reviewed_target)
             evidence = verified if verified is not None else (
                 "[unverified - source does not match or is unavailable]")

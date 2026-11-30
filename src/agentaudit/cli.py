@@ -15,11 +15,11 @@ from pydantic import BaseModel
 
 from agentaudit.audit import read_history, record_run
 from agentaudit.git_runner import revision_snapshot
-from agentaudit.redaction import hide_text
+from agentaudit.redaction import hide_text, redact_secrets
 from agentaudit.workflow import review_files, run_review
 
 TOOLS = {
-    "security": ("bandit", "semgrep"), "maintainability": ("ruff",),
+    "security": ("bandit", "semgrep", "finance-check"), "maintainability": ("ruff",),
     "testing": ("pytest", "coverage"), "performance": ("ruff", "loop-check"),
 }
 
@@ -43,7 +43,7 @@ def export_data(value):
     if isinstance(value, (list, tuple)):
         return [export_data(item) for item in value]
     if isinstance(value, str):
-        return hide_text(value, set())
+        return redact_secrets(hide_text(value, set()))
     return value
 
 

@@ -1,7 +1,38 @@
 from agentaudit.test_runner import run_tests
 from pathlib import Path
 from agentaudit.findings import Finding, ReviewResult
-from agentaudit.redaction import redact_secrets
+from agentaudit.redaction import HIDDEN, REDACTED, hide_in_source, redact_secrets
+
+# folders that hold installed packages and caches, not the project's own code
+IGNORED_FOLDERS = {"venv", "env", "node_modules", "__pycache__"}
+
+
+def project_secrets(project):
+    #secrets typed into the code, so that output which repeats them can be hidden
+    values = set()
+
+    for path in Path(project).rglob("*.py"):
+        folders = path.relative_to(project).parts[:-1]
+        if any(name.startswith(".") or name in IGNORED_FOLDERS for name in folders):
+            continue
+        try:
+            values |= hide_in_source(path)[1]
+        except (OSError, SyntaxError, ValueError, RecursionError):
+            continue
+
+    return values
+
+
+def hide_output(text, values):
+    if not text:
+        return text
+
+    #very short values are left to the text filter, which looks at their names
+    for value in sorted(values, key=len, reverse=True):
+        if len(value) >= 4:
+            text = text.replace(value, REDACTED)
+
+    return redact_secrets(text)
 
 def get_source_evidence(project_path, filename, line_numbers):
     #reads specific lines of source code as evidence
@@ -15,8 +46,9 @@ def get_source_evidence(project_path, filename, line_numbers):
 
     try:
         # Match Python/coverage line numbers: a form feed is not a new line.
-        lines = file_path.read_text(encoding="utf-8").split("\n")
-    except (OSError, UnicodeError):
+        # Secrets are hidden by reading the code, which knows more names than text does.
+        lines = hide_in_source(file_path)[0].replace(HIDDEN, REDACTED).split("\n")
+    except (OSError, SyntaxError, ValueError, RecursionError):
         return ""
 
     evidence = []
@@ -32,14 +64,13 @@ def review_tests(project_path):
     #reviewing a project's tests and returning standardized tool results
 
     project = str(Path(project_path).resolve())
+    secrets = project_secrets(project)
 
     #running pytest and coverage together, only once
     try:
         results = run_tests(project)
     except Exception as error:
-        message = redact_secrets(
-            f"{type(error).__name__}: {error}"
-)
+        message = hide_output(f"{type(error).__name__}: {error}", secrets)
 
         #no trustworthy results are available from either tool
         return [
@@ -83,7 +114,7 @@ def review_tests(project_path):
             severity="high",
             message="The project's test suite did not pass.",
             file=project,
-            evidence=redact_secrets(results["stdout"]),
+            evidence=hide_output(results["stdout"], secrets),
             raw={"exit_code": results["exit_code"]},
         ))
     
@@ -135,7 +166,7 @@ def review_tests(project_path):
     # -----------------------------
 
     coverage_findings = []
-    coverage_error = redact_secrets(results.get("coverage_error"))
+    coverage_error = hide_output(results.get("coverage_error"), secrets)
 
     if results["status"] == "no_tests":
         coverage_error = "Coverage unavailable: no tests were collected."

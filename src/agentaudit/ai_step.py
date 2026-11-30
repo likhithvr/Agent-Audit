@@ -14,6 +14,8 @@ from agentaudit.redaction import hide_data, hide_in_source, hide_text
 # a folder must hold a file with this name before its code may leave the computer
 MARKER_FILE = "SYNTHETIC"
 MAX_CHARACTERS = 60_000
+# the most of one finding's evidence that is sent, such as a failed test's output
+MAX_EVIDENCE = 4_000
 
 # what each reviewer agent looks for, and the categories it may use. a category
 # that a tool also uses has the same name, so the two can be grouped
@@ -113,10 +115,17 @@ def code_to_send(target):
     return code, values
 
 
+def shortened(text):
+    #test output ends with its summary, so the end is the part that is kept
+    if text and len(text) > MAX_EVIDENCE:
+        return "[earlier output left out]\n" + text[-MAX_EVIDENCE:]
+    return text
+
+
 def build_request(name, lines, tool_findings, marker, tool_results=(), related=()):
     listed = [
         f"{key} ({item.tool}, {item.rule_id}, line {item.line}, {item.severity}): {item.message}"
-        f" [file: {Path(item.file).name}]\nEvidence: {item.evidence or 'not provided'}"
+        f" [file: {Path(item.file).name}]\nEvidence: {shortened(item.evidence) or 'not provided'}"
         for key, item in tool_findings.items()]
     numbered = [f"{number}| {line}" for number, line in enumerate(lines, 1)]
     statuses = [f"{item.tool}: {item.status}" + (f" ({item.error})" if item.error else "")
@@ -245,8 +254,11 @@ def add_notes(tool_results, tool_findings, notes, values, record):
         for finding in result.findings:
             key = next(keys)
             if key in written:
+                #a finding can be reviewed again with another file, so earlier notes stay
+                earlier = [finding.ai_note] if finding.ai_note else []
                 finding = finding.model_copy(update={
-                    "ai_note": " ".join(written[key]), "likely_false_positive": key in doubted})
+                    "ai_note": " ".join(dict.fromkeys([*earlier, *written[key]])),
+                    "likely_false_positive": finding.likely_false_positive or key in doubted})
             findings.append(finding)
         updated.append(result.model_copy(update={"findings": tuple(findings)}))
 
@@ -318,6 +330,8 @@ def review_with_ai(reviewers, target, tool_results, ask, log, related_files, sou
 
     try:
         code, related, values = read_context(target, related_files)
+        #a value found in a related file is hidden here too, so quotes match what is sent
+        code = hide_text(code, {value for value in values if "\n" not in value})
         results = hide_results(results, values)
         lines = code.rstrip("\n").split("\n")
         tool_findings = {
