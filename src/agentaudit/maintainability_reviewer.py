@@ -1,3 +1,4 @@
+from agentaudit.ai_step import add_ai_review
 from agentaudit.findings import Finding
 from agentaudit.review_tool import review_with, source_code
 from agentaudit.ruff_runner import run_ruff
@@ -38,3 +39,9 @@ def review_maintainability(target):
     target = str(target)
 
     return [review_with("maintainability", "ruff", run_ruff, ruff_finding, target)]
+
+
+def maintainability_agent(target, ask=None, log=None):
+    #the maintainability reviewer agent: ruff first, then the ai step
+    return add_ai_review(
+        "maintainability", target, review_maintainability(target), ask=ask, log=log)
