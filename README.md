@@ -51,6 +51,12 @@ use `--trusted-tests` only on the team's trusted examples.
 Results are saved to a new file in `reports/`. Partial runs, including an unavailable
 aggregator, are saved with a nonzero exit code. Findings await human review.
 
+To review a fixed Git revision, use the repository root and `--commit HEAD`;
+add `--base HEAD~1` to select changed Python files. Each run records an audit event.
+Use `python -m agentaudit decide --help` and `python -m agentaudit history --help`
+with `PYTHONPATH=src` for human decisions and verified local history. See the
+workflow guide for examples, input limits and the local audit's guarantees.
+
 Use develop for integration and topic branches for focused changes. Keep main stable.
 
 - [Project overview](docs/PROJECT_DESCRIPTION.md)
