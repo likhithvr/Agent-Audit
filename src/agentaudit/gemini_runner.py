@@ -60,7 +60,10 @@ def send(request, key):
             raise RuntimeError(f"Gemini request failed: {error}") from None
 
 
-def ask_gemini(instructions, request):
+def ask_gemini(instructions, request, *, max_output_tokens=None):
+    if max_output_tokens is not None and (
+            type(max_output_tokens) is not int or max_output_tokens < 1):
+        raise ValueError("max_output_tokens must be a positive integer")
     key = setting("GEMINI_API_KEY")
     if not key:
         raise RuntimeError("GEMINI_API_KEY is not set. Add it to the .env file")
@@ -71,6 +74,8 @@ def ask_gemini(instructions, request):
         "contents": [{"role": "user", "parts": [{"text": request}]}],
         "generationConfig": {"temperature": 0, "responseMimeType": "application/json"},
     }
+    if max_output_tokens is not None:
+        body["generationConfig"]["maxOutputTokens"] = max_output_tokens
     #the key goes in a header, so it never appears in the address
     report = send(urllib.request.Request(
         ADDRESS.format(model=model), data=json.dumps(body).encode(),

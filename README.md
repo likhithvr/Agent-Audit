@@ -62,3 +62,4 @@ Use develop for integration and topic branches for focused changes. Keep main st
 - [Project overview](docs/PROJECT_DESCRIPTION.md)
 - [Development workflow](docs/DEVELOPMENT_WORKFLOW.md)
 - [Run command and reviewer workflow](docs/REVIEW_WORKFLOW.md)
+- [Single-agent and four-agent baseline](docs/AGENT_COMPARISON.md)
