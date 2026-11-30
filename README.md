@@ -6,6 +6,8 @@ an AI step. LangGraph coordinates the reviewers and keeps partial failures visib
 
 The Security Reviewer uses both **Bandit and Semgrep**. The other reviewers use
 Ruff, static loop checks, pytest and coverage.py. A human makes the final decision.
+The normal Security workflow also includes local financial checks for amount
+validation before debits and inexact float literals passed to Decimal.
 When the Review Aggregator module is available, the run command includes its report;
 otherwise it saves the individual results and marks aggregation unavailable.
 
@@ -62,4 +64,5 @@ Use develop for integration and topic branches for focused changes. Keep main st
 - [Project overview](docs/PROJECT_DESCRIPTION.md)
 - [Development workflow](docs/DEVELOPMENT_WORKFLOW.md)
 - [Run command and reviewer workflow](docs/REVIEW_WORKFLOW.md)
+- [Financial static checks and their limits](docs/FINANCIAL_CHECKS.md)
 - [Single-agent and four-agent baseline](docs/AGENT_COMPARISON.md)

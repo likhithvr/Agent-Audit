@@ -303,9 +303,9 @@ def test_the_security_agent_runs_its_tools_and_then_the_ai_step(tmp_path):
 
     results = security_agent(file, ask=model(answer(item), asked=asked))
 
-    assert [result.tool for result in results] == ["bandit", "semgrep", "llm"]
+    assert [result.tool for result in results] == ["bandit", "semgrep", "finance-check", "llm"]
     assert all(result.status == "completed" for result in results)
-    assert results[0].findings and results[2].findings
+    assert results[0].findings and results[-1].findings
     assert "(semgrep, shell-command, line 4, high)" in asked[0][1]
 
 

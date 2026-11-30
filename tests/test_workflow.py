@@ -154,7 +154,8 @@ def test_tools_only_runs_static_reviewers_and_never_calls_ai(tmp_path, monkeypat
     calls = []
     runs = handlers(calls)
     for reviewer in ("security", "maintainability", "performance"):
-        monkeypatch.setattr(workflow, f"review_{reviewer}", runs[reviewer])
+        monkeypatch.setattr(workflow, f"review_{reviewer}",
+                            lambda target, _run=runs[reviewer], **kw: _run(target))
     monkeypatch.setattr(testing_agent, "review_test_tools", runs["testing"])
 
     def refuse(*args):
