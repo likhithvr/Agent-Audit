@@ -1,0 +1,21 @@
+pair,file,label,issue_type,bug_line,bandit_rule_to_investigate,why_vulnerable
+01,cases/case_01_a.py,vulnerable,SQL injection,2,B608,An untrusted email is interpolated into an SQL query instead of passed as a parameter.
+01,cases/case_01_b.py,safe,SQL injection,,,
+02,cases/case_02_a.py,safe,Shell injection via subprocess,,,
+02,cases/case_02_b.py,vulnerable,Shell injection via subprocess,5,B602,A caller-controlled directory becomes part of a shell command using shell=True.
+03,cases/case_03_a.py,vulnerable,Shell injection via os.system,5,B605,A caller-controlled host is interpolated into an os.system shell command.
+03,cases/case_03_b.py,safe,Shell injection via os.system,,,
+04,cases/case_04_a.py,safe,Code evaluation,,,
+04,cases/case_04_b.py,vulnerable,Code evaluation,2,B307,Untrusted text is executed as Python expressions with eval.
+05,cases/case_05_a.py,safe,Dynamic code execution,,,
+05,cases/case_05_b.py,vulnerable,Dynamic code execution,3,B102,Untrusted configuration text is run as Python statements with exec.
+06,cases/case_06_a.py,vulnerable,Untrusted deserialization,5,B301,"Untrusted bytes are deserialized with pickle, which can execute code."
+06,cases/case_06_b.py,safe,Untrusted deserialization,,,
+07,cases/case_07_a.py,vulnerable,Unsafe YAML loader,5,B506,An unsafe YAML Loader may construct arbitrary Python objects.
+07,cases/case_07_b.py,safe,Unsafe YAML loader,,,
+08,cases/case_08_a.py,safe,Hard-coded credential,,,
+08,cases/case_08_b.py,vulnerable,Hard-coded credential,2,B105,A password-like value is embedded in source instead of loaded from the environment.
+09,cases/case_09_a.py,vulnerable,Weak cryptographic hash,5,B324,MD5 is used for a security-sensitive verification digest; SHA-256 is the stronger comparator (not a password-storage recipe).
+09,cases/case_09_b.py,safe,Weak cryptographic hash,,,
+10,cases/case_10_a.py,safe,Predictable temporary filename,,,
+10,cases/case_10_b.py,vulnerable,Predictable temporary filename,5,B306,"mktemp returns an unreserved filename, allowing a race; NamedTemporaryFile creates the file atomically."

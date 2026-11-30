@@ -1,0 +1,182 @@
+[
+  {
+    "pair": "01",
+    "file": "cases/case_01_a.py",
+    "label": "vulnerable",
+    "issue_type": "SQL injection",
+    "bug_line": 2,
+    "bandit_rule_to_investigate": "B608",
+    "why_vulnerable": "An untrusted email is interpolated into an SQL query instead of passed as a parameter."
+  },
+  {
+    "pair": "01",
+    "file": "cases/case_01_b.py",
+    "label": "safe",
+    "issue_type": "SQL injection",
+    "bug_line": "",
+    "bandit_rule_to_investigate": "",
+    "why_vulnerable": ""
+  },
+  {
+    "pair": "02",
+    "file": "cases/case_02_a.py",
+    "label": "safe",
+    "issue_type": "Shell injection via subprocess",
+    "bug_line": "",
+    "bandit_rule_to_investigate": "",
+    "why_vulnerable": ""
+  },
+  {
+    "pair": "02",
+    "file": "cases/case_02_b.py",
+    "label": "vulnerable",
+    "issue_type": "Shell injection via subprocess",
+    "bug_line": 5,
+    "bandit_rule_to_investigate": "B602",
+    "why_vulnerable": "A caller-controlled directory becomes part of a shell command using shell=True."
+  },
+  {
+    "pair": "03",
+    "file": "cases/case_03_a.py",
+    "label": "vulnerable",
+    "issue_type": "Shell injection via os.system",
+    "bug_line": 5,
+    "bandit_rule_to_investigate": "B605",
+    "why_vulnerable": "A caller-controlled host is interpolated into an os.system shell command."
+  },
+  {
+    "pair": "03",
+    "file": "cases/case_03_b.py",
+    "label": "safe",
+    "issue_type": "Shell injection via os.system",
+    "bug_line": "",
+    "bandit_rule_to_investigate": "",
+    "why_vulnerable": ""
+  },
+  {
+    "pair": "04",
+    "file": "cases/case_04_a.py",
+    "label": "safe",
+    "issue_type": "Code evaluation",
+    "bug_line": "",
+    "bandit_rule_to_investigate": "",
+    "why_vulnerable": ""
+  },
+  {
+    "pair": "04",
+    "file": "cases/case_04_b.py",
+    "label": "vulnerable",
+    "issue_type": "Code evaluation",
+    "bug_line": 2,
+    "bandit_rule_to_investigate": "B307",
+    "why_vulnerable": "Untrusted text is executed as Python expressions with eval."
+  },
+  {
+    "pair": "05",
+    "file": "cases/case_05_a.py",
+    "label": "safe",
+    "issue_type": "Dynamic code execution",
+    "bug_line": "",
+    "bandit_rule_to_investigate": "",
+    "why_vulnerable": ""
+  },
+  {
+    "pair": "05",
+    "file": "cases/case_05_b.py",
+    "label": "vulnerable",
+    "issue_type": "Dynamic code execution",
+    "bug_line": 3,
+    "bandit_rule_to_investigate": "B102",
+    "why_vulnerable": "Untrusted configuration text is run as Python statements with exec."
+  },
+  {
+    "pair": "06",
+    "file": "cases/case_06_a.py",
+    "label": "vulnerable",
+    "issue_type": "Untrusted deserialization",
+    "bug_line": 5,
+    "bandit_rule_to_investigate": "B301",
+    "why_vulnerable": "Untrusted bytes are deserialized with pickle, which can execute code."
+  },
+  {
+    "pair": "06",
+    "file": "cases/case_06_b.py",
+    "label": "safe",
+    "issue_type": "Untrusted deserialization",
+    "bug_line": "",
+    "bandit_rule_to_investigate": "",
+    "why_vulnerable": ""
+  },
+  {
+    "pair": "07",
+    "file": "cases/case_07_a.py",
+    "label": "vulnerable",
+    "issue_type": "Unsafe YAML loader",
+    "bug_line": 5,
+    "bandit_rule_to_investigate": "B506",
+    "why_vulnerable": "An unsafe YAML Loader may construct arbitrary Python objects."
+  },
+  {
+    "pair": "07",
+    "file": "cases/case_07_b.py",
+    "label": "safe",
+    "issue_type": "Unsafe YAML loader",
+    "bug_line": "",
+    "bandit_rule_to_investigate": "",
+    "why_vulnerable": ""
+  },
+  {
+    "pair": "08",
+    "file": "cases/case_08_a.py",
+    "label": "safe",
+    "issue_type": "Hard-coded credential",
+    "bug_line": "",
+    "bandit_rule_to_investigate": "",
+    "why_vulnerable": ""
+  },
+  {
+    "pair": "08",
+    "file": "cases/case_08_b.py",
+    "label": "vulnerable",
+    "issue_type": "Hard-coded credential",
+    "bug_line": 2,
+    "bandit_rule_to_investigate": "B105",
+    "why_vulnerable": "A password-like value is embedded in source instead of loaded from the environment."
+  },
+  {
+    "pair": "09",
+    "file": "cases/case_09_a.py",
+    "label": "vulnerable",
+    "issue_type": "Weak cryptographic hash",
+    "bug_line": 5,
+    "bandit_rule_to_investigate": "B324",
+    "why_vulnerable": "MD5 is used for a security-sensitive verification digest; SHA-256 is the stronger comparator (not a password-storage recipe)."
+  },
+  {
+    "pair": "09",
+    "file": "cases/case_09_b.py",
+    "label": "safe",
+    "issue_type": "Weak cryptographic hash",
+    "bug_line": "",
+    "bandit_rule_to_investigate": "",
+    "why_vulnerable": ""
+  },
+  {
+    "pair": "10",
+    "file": "cases/case_10_a.py",
+    "label": "safe",
+    "issue_type": "Predictable temporary filename",
+    "bug_line": "",
+    "bandit_rule_to_investigate": "",
+    "why_vulnerable": ""
+  },
+  {
+    "pair": "10",
+    "file": "cases/case_10_b.py",
+    "label": "vulnerable",
+    "issue_type": "Predictable temporary filename",
+    "bug_line": 5,
+    "bandit_rule_to_investigate": "B306",
+    "why_vulnerable": "mktemp returns an unreserved filename, allowing a race; NamedTemporaryFile creates the file atomically."
+  }
+]
