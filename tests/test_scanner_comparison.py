@@ -170,9 +170,10 @@ def test_metrics():
 
 
 @pytest.mark.parametrize("counts, expected", [
-    ((0, 0, 2), (None, 0.0, None)),
-    ((0, 2, 0), (0.0, None, None)),
-    ((0, 1, 1), (0.0, 0.0, None)),
+    ((0, 0, 2), (None, 0.0, 0.0)),
+    ((0, 2, 0), (0.0, None, 0.0)),
+    ((0, 1, 1), (0.0, 0.0, 0.0)),
+    ((0, 0, 0), (None, None, None)),
 ])
 def test_a_measure_with_nothing_to_divide_by_is_not_applicable(counts, expected):
     result = metrics(*counts)
@@ -239,7 +240,9 @@ def test_results_record_what_was_measured(tmp_path):
     assert environment["tools"] == {"bandit": "1.9.4", "semgrep": "1.185.0"}
     assert environment["python"] and environment["platform"] and environment["started"]
     #fingerprints show whether the files, labels or rules changed afterwards
-    assert set(environment["sha256"]) == {"labels.json", "safe.py", "unsafe.py", "security.yml"}
+    assert {"labels.json", "safe.py", "unsafe.py", "security.yml"} <= set(environment["sha256"])
+    assert "source/scanner_comparison.py" in environment["sha256"]
+    assert "source/security_reviewer.py" in environment["sha256"]
     assert all(len(value) == 64 for value in environment["sha256"].values())
     assert result["runs"] == 1
     assert result["line_slack"] == 1

@@ -20,6 +20,7 @@ from agentaudit.semgrep_runner import RULES_DIR
 Category = Literal[
     "command-injection", "code-injection", "sql-injection",
     "hardcoded-credential", "unsafe-deserialization",
+    "weak-cryptography", "insecure-tempfile",
 ]
 CATEGORIES = get_args(Category)
 
@@ -207,9 +208,8 @@ def metrics(true_positives, false_positives, false_negatives):
     precision = true_positives / reported if reported else None
     recall = true_positives / real if real else None
 
-    f1 = None
-    if precision is not None and recall is not None and precision + recall:
-        f1 = 2 * precision * recall / (precision + recall)
+    denominator = 2 * true_positives + false_positives + false_negatives
+    f1 = 2 * true_positives / denominator if denominator else None
 
     return {"precision": precision, "recall": recall, "f1": f1}
 
@@ -218,6 +218,12 @@ def environment(folder, names):
     #what is needed to repeat a run, and to show that the inputs did not change
     inputs = {name: folder / name for name in ["labels.json", *names]}
     inputs.update({path.name: path for path in sorted(RULES_DIR.glob("*.yml"))})
+    source = Path(__file__).resolve().parent
+    inputs.update({f"source/{path.name}": path for path in source.glob("*.py")})
+    inputs["requirements.txt"] = source.parents[1] / "requirements.txt"
+    provenance = folder / "benchmark_provenance.json"
+    if provenance.is_file():
+        inputs[provenance.name] = provenance
 
     return {
         "started": datetime.now().astimezone().isoformat(timespec="seconds"),
@@ -226,6 +232,7 @@ def environment(folder, names):
         "tools": {tool: importlib.metadata.version(tool) for tool in TOOLS},
         "sha256": {
             name: hashlib.sha256(path.read_bytes()).hexdigest() for name, path in inputs.items()},
+        "benchmark_provenance": json.loads(provenance.read_text()) if provenance.is_file() else None,
     }
 
 
