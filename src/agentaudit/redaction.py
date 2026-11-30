@@ -1,51 +1,10 @@
-
-import re
-
-
-SECRET_PATTERN = re.compile(
-    r"""(?i)(\b[A-Za-z0-9_]*(?:password|passwd|pwd|api[_-]?key|access[_-]?token|secret|token|private[_-]?key)\b['"]?\s*[:=]\s*)(?:(['"])[^\r\n]*?\2|[^\s,;)\]}'"]+)"""
-)
-
-BEARER_PATTERN = re.compile(
-    r"(?i)(\bBearer\s+)[A-Za-z0-9._~+/\-=]+"
-)
-
-PRIVATE_KEY_PATTERN = re.compile(
-    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----",
-    re.DOTALL,
-)
-
-
-def redact_secrets(text):
-    #replaces recognizable passwords and secrets with placeholders
-
-    if text is None:
-        return None
-
-    text = PRIVATE_KEY_PATTERN.sub(
-        "[REDACTED PRIVATE KEY]", text
-    )
-
-    text = SECRET_PATTERN.sub(
-        lambda match: match.group(1) + "[REDACTED]",
-        text,
-    )
-
-    text = BEARER_PATTERN.sub(
-        lambda match: match.group(1) + "[REDACTED]",
-        text,
-    )
-
-    # Standalone test results use this helper before the AI/export filters run.
-    return URL_PASSWORD.sub(r"\1[REDACTED]\2", text)
-
-
-
 #keeps secrets written in code out of saved results
 import ast
+import re
 import tokenize
 
 HIDDEN = "[hidden]"
+REDACTED = "[REDACTED]"
 
 # names that are normally given a secret value
 SECRET_NAME = re.compile(
@@ -60,10 +19,58 @@ WRITTEN_VALUE = re.compile(
 # bandit repeats the value in its message
 BANDIT_VALUE = re.compile(r"(hardcoded password: )'(.*)'", re.DOTALL)
 
+# the next patterns work on text that cannot be read as code, such as test output,
+# error messages, comments and everything that is saved
+# a whole word that contains the name of a secret. "tokens" and token limits are counts.
+# the word is taken in one step (++), so long output cannot stall the filter
+NAME = (
+    r"\b(?=[A-Za-z0-9_-]*(?:pas+wo?r?d|passwd|pwd|db_?pass|_pass(?![A-Za-z])|secrete?"
+    r"|token(?!s|_limit|_count)|api[_-]?key|access[_-]?key|private[_-]?key|credential))"
+    r"[A-Za-z0-9_-]++")
+# name = "value", name: "value" or name == "value", with an optional type in between
+QUOTED_VALUE = re.compile(
+    r"(?is)(" + NAME + r"""['"]?\]?[ \t]*+(?::[ \t]*+[A-Za-z_][\w\[\]., |]{0,80}?)?"""
+    r"""(?:==|!=|=|:)[ \t]*+)"""
+    r"""((?:[rbuf]{1,2})?(?:\"\"\".*?\"\"\"|'''.*?'''|"(?:\\.|[^"\\\r\n])*+"|'(?:\\.|[^'\\\r\n])*+'))""")
+# name=value or name: value, as settings files and logs write it
+UNQUOTED_VALUE = re.compile(
+    r"(?i)(" + NAME + r"""['"]?\]?([ \t]*+)(?:=(?!=)|:)([ \t]*+))"""
+    r"""([^\s,;()\[\]{}'"=<>]+)(?![\w(\[.])""")
+DOTTED_NAME = re.compile(r"[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+")
+BEARER_PATTERN = re.compile(r"(?i)(\bBearer\s+)[A-Za-z0-9._~+/\-=]+")
+# a key cut off before its last line is hidden to the end of the text
+PRIVATE_KEY_PATTERN = re.compile(
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:.*?-----END [A-Z0-9 ]*PRIVATE KEY-----|.*)",
+    re.DOTALL)
+
 # these fields of a tool's output name files and checks, and never hold code
 UNTOUCHED = {"filename", "path", "check_id", "test_id", "test_name", "more_info"}
 # the kinds of code that can name a secret in a comparison
 VARIABLES = (ast.Name, ast.Attribute, ast.Subscript)
+
+
+def hide_unquoted(found):
+    start, spaced, value = found.group(1), found.group(2) or found.group(3), found.group(4)
+
+    if value in ("None", "True", "False") or (value.isdigit() and len(value) < 6):
+        return found.group(0)
+    #with spaces around it, as in code, a plain word or dotted name is a variable
+    if spaced and (value.replace("_", "a").isalpha() or DOTTED_NAME.fullmatch(value)):
+        return found.group(0)
+
+    return start + REDACTED
+
+
+def redact_secrets(text):
+    #replaces recognizable passwords and secrets in any text with placeholders
+    if text is None:
+        return None
+
+    text = PRIVATE_KEY_PATTERN.sub("[REDACTED PRIVATE KEY]", str(text))
+    text = QUOTED_VALUE.sub(lambda found: found.group(1) + REDACTED, text)
+    text = BEARER_PATTERN.sub(lambda found: found.group(1) + REDACTED, text)
+    text = UNQUOTED_VALUE.sub(hide_unquoted, text)
+    return URL_PASSWORD.sub(rf"\1{REDACTED}\2", text)
 
 
 def names_a_secret(node):
