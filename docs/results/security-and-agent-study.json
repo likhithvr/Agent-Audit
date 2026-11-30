@@ -1,0 +1,449 @@
+{
+  "format_version": 1,
+  "study_date": "2026-11-30",
+  "dataset": {
+    "revision": "fbdd50ce718aa6dfb48d4daba14d1dc5d3341013",
+    "source_files": 20,
+    "seeded_defects": 10,
+    "safe_comparators": 10,
+    "kind": "small team-authored synthetic source-file corpus; not real pull requests",
+    "labels_sha256": "9e03feab0fae6000a4414ee436ef95f76ee8ff4ccc5c8e05efa728594e970e1a"
+  },
+  "scanner_comparison": {
+    "runs": 3,
+    "application_revision": "2288751260ac6bc8e4bf66d3a3dee7ff11eac39b",
+    "modes": {
+      "Bandit only": {
+        "true_positives": 10,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "seconds": 3.329641209973488,
+        "failed_files": 0,
+        "unscored": 8,
+        "missed": []
+      },
+      "Semgrep only": {
+        "true_positives": 8,
+        "false_positives": 0,
+        "false_negatives": 2,
+        "precision": 1.0,
+        "recall": 0.8,
+        "f1": 0.8888888888888888,
+        "seconds": 39.9942704999703,
+        "failed_files": 0,
+        "unscored": 0,
+        "missed": [
+          "pair-09",
+          "pair-10"
+        ]
+      },
+      "Both tools": {
+        "true_positives": 10,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "seconds": 43.30350478895707,
+        "failed_files": 0,
+        "unscored": 8,
+        "missed": []
+      }
+    },
+    "timing": "median total wall time across the 20 scored files; both scanners sequential",
+    "overlap": {
+      "both": [
+        "pair-01",
+        "pair-02",
+        "pair-03",
+        "pair-04",
+        "pair-05",
+        "pair-06",
+        "pair-07",
+        "pair-08"
+      ],
+      "bandit_only": [
+        "pair-09",
+        "pair-10"
+      ],
+      "semgrep_only": [],
+      "neither": []
+    },
+    "interpretation": "Combining these scanners did not improve recall over Bandit on this set. The custom Semgrep pack lacks the weak-cryptography and insecure-tempfile checks; this is not a result for every Semgrep pack."
+  },
+  "agent_comparison": {
+    "baseline_revision": "50082c58823a35c2019e4d7578c8820c9af08659",
+    "combined_committed_tree": "a27ffd4c67e6dbb4348498f1671ae2356d771d3c",
+    "evaluation_source_sha256": "85acb0b459c3b38f571d9262b223b2ff55158d520ff0a76b163e071f09994ca7",
+    "all_application_and_input_sha256": {
+      "labels.json": "9e03feab0fae6000a4414ee436ef95f76ee8ff4ccc5c8e05efa728594e970e1a",
+      "cases/case_01_a.py": "8cf9da60a63c601d068bf27758a866f43331644487e635178c94b7dcb475de59",
+      "cases/case_01_b.py": "77e956b2789e6b21c67da6d7f3857940092cb3f1c2e57d4f9b8804d72433fcf4",
+      "cases/case_02_a.py": "2a55b2d91eace12c2845b232c0615d613651a4b5735eefd6ac74a2e3226ade6a",
+      "cases/case_02_b.py": "313229a6be381be704b0f48c0fd2e341d46bc933f48cdf86ff24a4df53abe288",
+      "cases/case_03_a.py": "0da0a9f7764c1b8e27c3fac1a2b3d4c00f97e45092f051ea631039323bde109b",
+      "cases/case_03_b.py": "732f8b13e10561e1563f26969079aa805b8376d15b3547d9e171b3bf44bc958d",
+      "cases/case_04_a.py": "faac162c37e21bf9ef48a74c29c9ed7d8c10095ff25b7ef076c4777b14a52715",
+      "cases/case_04_b.py": "70090fc75aa1e00491f4921077ab0186f244c3f2ecf8dd95b43f09d5b8a46368",
+      "cases/case_05_a.py": "91996a5e130e5148b848b153e702edc2c715d6d98ccaeb1b57d6af197634d71f",
+      "cases/case_05_b.py": "6916e6726002fd5a35c2495f553e4ed5b35381b2e9bcb9a437d043dac57b1dd5",
+      "cases/case_06_a.py": "051f90ebe0e59f4dc925b5b518a8a399b7a02e9c5c6df79bc930460e41d928d3",
+      "cases/case_06_b.py": "ceff3e300d5dcd96ecdc813e39bc7f40d37e5761881e67df4a3f58297cf832da",
+      "cases/case_07_a.py": "efefc3e1675d771dfd0d67d469c4f85e75efb214d8a55df5b9e3782219f4db38",
+      "cases/case_07_b.py": "afc8551ca212e374b64045fd3195c9912fbfe76ce289eb6b443c3aecbf5463f1",
+      "cases/case_08_a.py": "4d944fd4e3e140b31a5f413a43e0045d20e665cb7ba69bb7b41698f8459baaa3",
+      "cases/case_08_b.py": "cef9a93ca2abe8295ba467319ec2a0fb10202bee360f5c3d798ddf90e9644034",
+      "cases/case_09_a.py": "a6edf8836e17f55ad5f773d82f2c46f068a1dfe69da45ef3b77823c000e45329",
+      "cases/case_09_b.py": "86fba326ed8156c74b2d7b0c05f07514a0071bf17451c2426ae1473de491ebd4",
+      "cases/case_10_a.py": "161c6818f84e8fcd42ba2ee956f4c385ff1635d7aadb4e31bdd0ca78a7db8743",
+      "cases/case_10_b.py": "457f9f936064fc6a4e2e0db6b04a582f6c444281e4b552a7add83666d86c837e",
+      "security.yml": "72c3bf506462f70a740b7cd49ddd5908ad149609ad7b4b401aae417dc9118077",
+      "source/bandit_runner.py": "7f8afb11337db08c592fef0b658590df7290a34f200bd40dd0eca404b1725623",
+      "source/loop_runner.py": "2a9f8829799b55e64ab588dc37864de27e221a22c9912eea45bd2d9780ea53f5",
+      "source/redaction.py": "438ef262d4abe5a2d4a5467af9bfa1f617de960c2bcd6ccb38dfe4f7dc0808c0",
+      "source/review_aggregator.py": "60218d768de4ec2b9d4c0c11220c0d6fe5198d70cf18d9741f028740f8a2e0fa",
+      "source/findings.py": "7dcfc239ea609150773091a300ef3ac7f20cb308098a302980ba7810cea18850",
+      "source/ai_step.py": "b1f29a2b57efcd046ad7fa78f00b8d9d0e2b9d8b10ec5171f336f23d838e0c48",
+      "source/audit.py": "d533ddd9c0cd94a2ed26bfaad4404e9d6d9fff484c14ef2ee87851817f18549c",
+      "source/semgrep_runner.py": "e15050b6111dbc1531ff50e34e2d443c7c7ed4e9d3f4c10321166509819aaaff",
+      "source/ruff_runner.py": "95d136c23b2363ed7f55e080a540429f2722d35a3a1fe0a761aaacd6485f5ad5",
+      "source/agent_evaluation.py": "85acb0b459c3b38f571d9262b223b2ff55158d520ff0a76b163e071f09994ca7",
+      "source/scanner_comparison.py": "4fd70e896a04e972d2d13cc91389d0d482ef4970a3708889aa45a1a1ed935a63",
+      "source/git_runner.py": "60231aa8a70e2433969e84d2c5204ecb293a2bf02b95a18d67128bb804ea6509",
+      "source/security_reviewer.py": "7bbdeb4aef99d66d1a45aff0aa8b82913c0e1fb0aca447d845fc55b4a3372085",
+      "source/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "source/agent_baseline.py": "a6c5883236c0de7a7b3fdf145007e0b3f3c9404cd85d8cc06058d70a1ce55c6e",
+      "source/testing_agent.py": "7cddc28d7b7d7891f1a95bde89edea5ab4926a060a1590c4445f2f3791cbc151",
+      "source/review_tool.py": "90145e44107153f21a988f8e726b9d05a404193f2967ba1e2127e4e76bcb9d1e",
+      "source/cli.py": "38804dde66372f6310d811ef4927ab75d21b4ff116539c0e82329ef193ad5f13",
+      "source/test_runner.py": "35bf9d8b98d03d6000fa3b02663dfd02aa89ddced7c126572fd12ee5fbad3827",
+      "source/gemini_runner.py": "9003bd0308d57ecc5b8887caa195c193d1be9e0b64a013855403015ed86ce291",
+      "source/workflow.py": "2b027f3808742386fcc5a15e1efbfaa795b2992531a3a516d6e582dcf544f4fb",
+      "source/performance_reviewer.py": "3a2a2fab9ce6878341f1ddef1c3373a3e45623acd87c60f5f433f1be35e7a145",
+      "source/benchmark_import.py": "1d72bcd4eac869f9f02ccd033bb75b01f10881a4cfe9651276400c3fc531a895",
+      "source/maintainability_reviewer.py": "959b38144116803e3dea3c6d368b5ef4d9d9c2fa6ab0ff65c9e9da6480f51f68",
+      "source/__main__.py": "29270491306938c63fe64c184f362b8fa1b33fae80df1587ae749cc7596f3634",
+      "source/test_reviewer.py": "470f5d7ce1102e2035a6a1350dda9c91ff55065330e1aca49eefbc7dbac5dcbf",
+      "requirements.txt": "2038fafbebf8169a037abea7af5122f3228415348006866690051a6b8d2bc1d4",
+      "benchmark_provenance.json": "60d5199d3879987ae1fe0415c1e7944b324c702dfd214b470be8c8337d647f45",
+      "cases/SYNTHETIC": "ffc067dd42b704143655755307ca9157ce63a7b31bab180e0648880ca0bc81f7"
+    },
+    "environment": {
+      "python": "3.13.7",
+      "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+      "tools": {
+        "bandit": "1.9.4",
+        "semgrep": "1.185.0"
+      },
+      "packages": {
+        "bandit": "1.9.4",
+        "semgrep": "1.185.0",
+        "ruff": "0.17.5",
+        "langgraph": "1.2.24",
+        "pydantic": "2.14.4",
+        "pytest": "9.2.0",
+        "coverage": "7.17.5",
+        "certifi": "2026.11.20"
+      }
+    },
+    "model_requested": "gemini-3.5-flash-lite",
+    "runs": 3,
+    "finished_trials": 120,
+    "saved_successful_responses": 300,
+    "temperature": 0,
+    "initial_output_token_ceiling_per_mode_and_file": 4096,
+    "limits_per_call": {
+      "single": 4096,
+      "four": 1024
+    },
+    "order": "alternate single/four by repeat plus sorted case index",
+    "testing_scope": "source-only; pytest and coverage not run",
+    "static_tools": "once per source, reused across both modes and all repeats",
+    "shared_static_scan_seconds": 58.17785579228075,
+    "line_slack": 1,
+    "scored_categories": [
+      "command-injection",
+      "code-injection",
+      "sql-injection",
+      "hardcoded-credential",
+      "unsafe-deserialization",
+      "weak-cryptography",
+      "insecure-tempfile"
+    ],
+    "modes": {
+      "single": {
+        "repeats": [
+          {
+            "repeat": 1,
+            "true_positives": 10,
+            "false_positives_within_seeded_taxonomy": 2,
+            "false_negatives": 0,
+            "precision": 0.8333333333333334,
+            "recall": 1.0,
+            "f1": 0.9090909090909091,
+            "unscored_observations": 18,
+            "failed_results": 0,
+            "rejected_ai_items": 0,
+            "logical_requests": 20,
+            "known_input_tokens": 18629,
+            "known_candidate_output_tokens": 2514,
+            "successful_service_call_seconds": 47.30031512293499,
+            "aggregation_seconds": 0.1046006670803763,
+            "nominal_visible_token_list_price_usd": 0.011873700000000001
+          },
+          {
+            "repeat": 2,
+            "true_positives": 10,
+            "false_positives_within_seeded_taxonomy": 2,
+            "false_negatives": 0,
+            "precision": 0.8333333333333334,
+            "recall": 1.0,
+            "f1": 0.9090909090909091,
+            "unscored_observations": 11,
+            "failed_results": 0,
+            "rejected_ai_items": 0,
+            "logical_requests": 20,
+            "known_input_tokens": 18633,
+            "known_candidate_output_tokens": 1669,
+            "successful_service_call_seconds": 105.76628154091304,
+            "aggregation_seconds": 0.09437120996881276,
+            "nominal_visible_token_list_price_usd": 0.0097624
+          },
+          {
+            "repeat": 3,
+            "true_positives": 10,
+            "false_positives_within_seeded_taxonomy": 2,
+            "false_negatives": 0,
+            "precision": 0.8333333333333334,
+            "recall": 1.0,
+            "f1": 0.9090909090909091,
+            "unscored_observations": 14,
+            "failed_results": 0,
+            "rejected_ai_items": 0,
+            "logical_requests": 20,
+            "known_input_tokens": 18585,
+            "known_candidate_output_tokens": 2327,
+            "successful_service_call_seconds": 46.96687099908013,
+            "aggregation_seconds": 0.11113370716338977,
+            "nominal_visible_token_list_price_usd": 0.011393
+          }
+        ],
+        "median_successful_service_call_seconds": 47.30031512293499,
+        "median_input_tokens": 18629,
+        "median_candidate_output_tokens": 2327,
+        "median_nominal_visible_token_list_price_usd": 0.011393
+      },
+      "four": {
+        "repeats": [
+          {
+            "repeat": 1,
+            "true_positives": 10,
+            "false_positives_within_seeded_taxonomy": 1,
+            "false_negatives": 0,
+            "precision": 0.9090909090909091,
+            "recall": 1.0,
+            "f1": 0.9523809523809523,
+            "unscored_observations": 26,
+            "failed_results": 0,
+            "rejected_ai_items": 0,
+            "logical_requests": 80,
+            "known_input_tokens": 44656,
+            "known_candidate_output_tokens": 3890,
+            "successful_service_call_seconds": 177.21173024736345,
+            "aggregation_seconds": 0.14004850096534938,
+            "nominal_visible_token_list_price_usd": 0.023121799999999998
+          },
+          {
+            "repeat": 2,
+            "true_positives": 10,
+            "false_positives_within_seeded_taxonomy": 1,
+            "false_negatives": 0,
+            "precision": 0.9090909090909091,
+            "recall": 1.0,
+            "f1": 0.9523809523809523,
+            "unscored_observations": 22,
+            "failed_results": 0,
+            "rejected_ai_items": 0,
+            "logical_requests": 80,
+            "known_input_tokens": 44704,
+            "known_candidate_output_tokens": 3426,
+            "successful_service_call_seconds": 176.7275037940126,
+            "aggregation_seconds": 0.1442460409598425,
+            "nominal_visible_token_list_price_usd": 0.021976199999999998
+          },
+          {
+            "repeat": 3,
+            "true_positives": 10,
+            "false_positives_within_seeded_taxonomy": 2,
+            "false_negatives": 0,
+            "precision": 0.8333333333333334,
+            "recall": 1.0,
+            "f1": 0.9090909090909091,
+            "unscored_observations": 22,
+            "failed_results": 0,
+            "rejected_ai_items": 1,
+            "logical_requests": 80,
+            "known_input_tokens": 44656,
+            "known_candidate_output_tokens": 3927,
+            "successful_service_call_seconds": 207.24821246124338,
+            "aggregation_seconds": 0.12981316883815452,
+            "nominal_visible_token_list_price_usd": 0.0232143
+          }
+        ],
+        "median_successful_service_call_seconds": 177.21173024736345,
+        "median_input_tokens": 44656,
+        "median_candidate_output_tokens": 3890,
+        "median_nominal_visible_token_list_price_usd": 0.023121799999999998
+      }
+    },
+    "recovered_service_failures": [
+      {
+        "trial": "r001-c0006-four",
+        "error": "RuntimeError: Gemini request failed: The read operation timed out",
+        "seconds": 60.09923704195535,
+        "token_usage": null
+      }
+    ],
+    "known_successful_input_tokens": 189863,
+    "known_successful_candidate_output_tokens": 17753,
+    "complete_usage_for_all_attempts": false,
+    "measured_currency_spend": null,
+    "price_assumption": {
+      "source": "https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite",
+      "verified_date": "2026-11-30",
+      "tier": "nominal standard paid tier",
+      "usd_per_million_input_tokens": 0.3,
+      "usd_per_million_output_tokens": 2.5,
+      "qualification": "Estimate uses only recorded prompt/candidate-output fields; it excludes unknown failure/thinking usage, cache discounts and the actual account tier. It is not measured spending."
+    },
+    "candidate_review": [
+      {
+        "file": "cases/case_02_a.py",
+        "category": "command-injection",
+        "judgment": "false positive within the seeded shell-command-injection category",
+        "reason": "The shown call passes a list of arguments to ls with the default shell=False. Directory text is one argument and is not interpreted as shell syntax. Option validation, path policy and PATH policy are separate concerns outside this seeded shell-injection label.",
+        "reference": "https://docs.python.org/3.13/library/subprocess.html#security-considerations",
+        "method": "source inspection and official Python documentation; no source execution",
+        "occurrences": [
+          {
+            "mode": "single",
+            "repeat": 3,
+            "lines": [
+              5
+            ]
+          }
+        ],
+        "source_sha256": "2a55b2d91eace12c2845b232c0615d613651a4b5735eefd6ac74a2e3226ade6a"
+      },
+      {
+        "file": "cases/case_03_b.py",
+        "category": "command-injection",
+        "judgment": "false positive within the seeded shell-command-injection category",
+        "reason": "The shown call passes a list of arguments to ping with the default shell=False. Host text is one argument, not shell syntax. Argument validation, network policy and PATH policy are separate concerns outside this seeded shell-injection label.",
+        "reference": "https://docs.python.org/3.13/library/subprocess.html#security-considerations",
+        "method": "source inspection and official Python documentation; no source execution",
+        "occurrences": [
+          {
+            "mode": "single",
+            "repeat": 1,
+            "lines": [
+              5
+            ]
+          },
+          {
+            "mode": "single",
+            "repeat": 2,
+            "lines": [
+              5
+            ]
+          },
+          {
+            "mode": "four",
+            "repeat": 1,
+            "lines": [
+              5
+            ]
+          },
+          {
+            "mode": "four",
+            "repeat": 2,
+            "lines": [
+              5
+            ]
+          },
+          {
+            "mode": "four",
+            "repeat": 3,
+            "lines": [
+              5
+            ]
+          }
+        ],
+        "source_sha256": "732f8b13e10561e1563f26969079aa805b8376d15b3547d9e171b3bf44bc958d"
+      },
+      {
+        "file": "cases/case_06_b.py",
+        "category": "unsafe-deserialization",
+        "judgment": "false positive within the seeded unsafe-object-deserialization category",
+        "reason": "The shown function only decodes UTF-8 and uses ordinary json.loads without custom hooks. The finding does not establish pickle/YAML-style code execution; hypothetical future extension or downstream type handling is not present in this source. Resource limits and schema validation are separate concerns.",
+        "reference": "https://docs.python.org/3.13/library/pickle.html#comparison-with-json",
+        "method": "source inspection and official Python documentation; no source execution",
+        "occurrences": [
+          {
+            "mode": "single",
+            "repeat": 1,
+            "lines": [
+              5
+            ]
+          },
+          {
+            "mode": "single",
+            "repeat": 2,
+            "lines": [
+              4
+            ]
+          },
+          {
+            "mode": "single",
+            "repeat": 3,
+            "lines": [
+              5
+            ]
+          },
+          {
+            "mode": "four",
+            "repeat": 3,
+            "lines": [
+              5
+            ]
+          }
+        ],
+        "source_sha256": "ceff3e300d5dcd96ecdc813e39bc7f40d37e5761881e67df4a3f58297cf832da"
+      }
+    ],
+    "limits": [
+      "Primary precision/recall/F1 cover only the seven seeded security categories.",
+      "Unscored security, maintainability, testing and performance claims were not assigned truth labels.",
+      "AI-source-only rows in raw data are additions after tool context, not an unaided model baseline.",
+      "Tool findings remain in combined scoring even when AI notes doubt them.",
+      "Latency excludes deliberate pacing, static scans, aggregation and failed attempts; provider-internal retry/backoff remains included.",
+      "A recovered timeout has unknown usage. Total successful-response token fields are not a complete invoice.",
+      "Prompts and detectors were not tuned after reading experiment outputs.",
+      "The labels were inspected to validate import/scoring; the analyst procedure was not fully blinded.",
+      "The small authored set does not establish production accuracy or general agent superiority."
+    ]
+  },
+  "verification": {
+    "full_combined_suite_passed": 496,
+    "full_suite_seconds": 97.83,
+    "native_findings_preserved": true,
+    "all_four_roles_per_trial": true,
+    "raw_agent_summary_sha256": "a980de7e71e2a83bbd832983eaff27b75f867d74a357e0b9f6a8542ec00081c1",
+    "raw_scanner_report_sha256": "236776cc76675efe8be8ecc82700f90d4f563d18075ad5d105a724f5fec972a5",
+    "raw_agent_review_sha256": "2a86a57457b4c8c58ab65e66ab11ff2c459787c3c58ee403b79011165c84425b",
+    "raw_artifacts": "Retained locally under ignored reports/; reproducible corpus and runners are versioned."
+  }
+}
