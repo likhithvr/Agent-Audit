@@ -113,3 +113,38 @@ def test_reviewer_preserves_pytest_when_coverage_fails(tmp_path, monkeypatch):
     assert coverage_result.status == "failed"
     assert coverage_result.tool == "coverage"
     assert "Simulated coverage failure" in coverage_result.error
+
+
+def test_reviewer_identifies_all_skipped_tests(tmp_path):
+
+    #creating application code
+    source = tmp_path / "banking.py"
+    source.write_text(
+        "def withdraw(balance, amount):\n"
+        "    return balance - amount\n"
+    )
+
+    #creating a test that pytest will skip
+    test_file = tmp_path / "test_banking.py"
+    test_file.write_text(
+        "import pytest\n"
+        "from banking import withdraw\n\n"
+        "@pytest.mark.skip(reason='Not implemented yet')\n"
+        "def test_withdrawal():\n"
+        "    assert withdraw(100, 20) == 80\n"
+    )
+
+    pytest_result, coverage_result = review_tests(tmp_path)
+
+    #pytest executed, even though every test was skipped
+    assert pytest_result.status == "completed"
+
+    #agentaudit must identify the missing passing tests
+    assert len(pytest_result.findings) == 1
+
+    finding = pytest_result.findings[0]
+
+    assert finding.rule_id == "ALL_TESTS_SKIPPED"
+    assert finding.severity == "high"
+    assert finding.raw["passed_tests"] == 0
+    assert finding.raw["skipped_tests"] == 1

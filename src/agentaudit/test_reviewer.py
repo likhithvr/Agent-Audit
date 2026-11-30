@@ -82,6 +82,22 @@ def review_tests(project_path):
             evidence=results["stdout"],
             raw={"exit_code": results["exit_code"]},
         ))
+    
+    elif (
+        results["status"] == "passed"
+        and results.get("passed_tests") == 0
+        and results.get("skipped_tests", 0) > 0):
+        pytest_findings.append(Finding(
+            reviewer="testing",
+            tool="pytest",
+            rule_id="ALL_TESTS_SKIPPED",
+            severity="high",
+            message="All discovered tests were skipped. No tests passed.",
+            file=project,
+            raw={
+                "passed_tests": results["passed_tests"],
+                "skipped_tests": results["skipped_tests"]},
+        ))
 
     pytest_result = ReviewResult(
         reviewer="testing",

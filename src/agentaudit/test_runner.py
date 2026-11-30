@@ -4,7 +4,7 @@ import sys
 import json
 import os
 import tempfile
-
+import xml.etree.ElementTree as ET
 
 def run_tests(project_path):
     #running a project's tests and collecting coverage information
@@ -18,8 +18,25 @@ def run_tests(project_path):
     with tempfile.TemporaryDirectory() as temp_dir:
         coverage_file = Path(temp_dir) / ".coverage"
         report_file = Path(temp_dir) / "coverage.json"
+        junit_file = Path(temp_dir) / "pytest_results.xml"
 
-        env = os.environ.copy()
+         #using our own coverage settings instead of the project's
+        rc_file = Path(temp_dir) / ".coveragerc"
+
+        rc_file.write_text(
+            "[run]\n"
+            "[report]\n"
+            "exclude_lines =\n"
+            "    (?!x)x\n"
+            "include_namespace_packages = true\n",
+            encoding="utf-8",
+        )
+
+        env = {
+            key: os.environ[key]
+            for key in ("PATH", "HOME", "TMPDIR", "SYSTEMROOT")
+            if key in os.environ}
+
         env["COVERAGE_FILE"] = str(coverage_file)
 
         #running pytest while measuring statement and branch coverage
@@ -28,10 +45,12 @@ def run_tests(project_path):
                 sys.executable,
                 "-m", "coverage",
                 "run",
+                f"--rcfile={rc_file}",
                 "--branch",
                 "--source=.",
                 "-m", "pytest",
                 "-q",
+                f"--junitxml={junit_file}"
             ],
             cwd=project,
             env=env,
@@ -47,11 +66,50 @@ def run_tests(project_path):
             "stdout": result.stdout,
             "stderr": result.stderr,
             "coverage_percent": None,
-            "files": {},}
+            "files": {},
+            "passed_tests": 0,
+            "skipped_tests": 0,
+            }
 
         if result.returncode not in (0, 1):
             raise RuntimeError(
                 f"Test execution failed: {result.stderr or result.stdout}")
+        
+        #exit codes 0 and 1 are only trustworthy if pytest ran
+        if not junit_file.is_file():
+            raise RuntimeError(
+                "Pytest did not generate a JUnit XML report. "
+                "Test execution may not have started."
+            )
+        
+        #reading the individual pytest test results
+        try:
+            xml_root = ET.parse(junit_file).getroot()
+        except ET.ParseError as error:
+            raise RuntimeError(
+                f"Invalid pytest JUnit XML: {error}"
+            ) from error
+
+        test_cases = list(xml_root.iter("testcase"))
+
+        if not test_cases:
+            raise RuntimeError(
+                "Pytest reported no test cases in its JUnit XML."
+            )
+
+        #counting tests that actually passed
+        passed_tests = sum(
+            not any(
+                case.find(tag) is not None
+                for tag in ("failure", "error", "skipped")
+            )
+            for case in test_cases
+        )
+
+        skipped_tests = sum(
+            case.find("skipped") is not None
+            for case in test_cases
+        )
 
         #generating a JSON report, excluding the test files themselves
         coverage_result = subprocess.run(
@@ -59,8 +117,9 @@ def run_tests(project_path):
                 sys.executable,
                 "-m", "coverage",
                 "json",
+                f"--rcfile={rc_file}",
                 "-o", str(report_file),
-                "--omit=*/test_*.py,*/tests/*",
+                "--omit=test_*.py,*/test_*.py,*_test.py,*/*_test.py,conftest.py,*/conftest.py,tests/*",
             ],
             cwd=project,
             env=env,
@@ -104,4 +163,6 @@ def run_tests(project_path):
         "coverage_percent": report["totals"]["percent_covered"],
         "files": files,
         "coverage_error": None,
+        "passed_tests": passed_tests,
+        "skipped_tests": skipped_tests
     }
