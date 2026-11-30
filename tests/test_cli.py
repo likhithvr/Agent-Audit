@@ -162,3 +162,85 @@ def test_python_module_entry_point_shows_help():
                             capture_output=True, text=True, env=env, timeout=15)
     assert result.returncode == 0
     assert "--trusted-tests" in result.stdout and "--tools-only" in result.stdout
+
+
+def test_commit_review_uses_snapshot_and_records_original_commit(project, tmp_path, monkeypatch, run):
+    def git(*args):
+        result = subprocess.run(["git", "-C", str(project), *args],
+                                capture_output=True, text=True, timeout=15)
+        assert result.returncode == 0, result.stderr
+        return result.stdout.strip()
+
+    git("init", "-q")
+    for key, value in (("user.name", "Test"), ("user.email", "test@example.invalid"),
+                       ("commit.gpgsign", "false"), ("core.hooksPath", "/dev/null")):
+        git("config", key, value)
+    git("add", ".")
+    git("commit", "-qm", "base")
+    base = git("rev-parse", "HEAD")
+    (project / "bank.py").write_text("balance = 20\n")
+    git("add", ".")
+    git("commit", "-qm", "head")
+    head = git("rev-parse", "HEAD")
+    (project / "bank.py").write_text("dirty = 999\n")
+    captured = []
+
+    def review(root, files, **kwargs):
+        assert (Path(root) / "bank.py").read_text() == "balance = 20\n"
+        captured.append(root)
+        return {"results": results(), "report": kwargs["aggregate"](results())}
+
+    monkeypatch.setattr(cli, "run_review", review)
+    output = tmp_path / "commit.json"
+    assert cli.main([str(project), "--commit", head, "--base", base, "--output", str(output)]) == 0
+    saved = json.loads(output.read_text())
+    assert saved["metadata"]["revision"]["commit"] == head
+    assert saved["metadata"]["revision"]["base_commit"] == base
+    assert captured[0] not in output.read_text()
+    assert not Path(captured[0]).exists()
+    assert (project / "bank.py").read_text() == "dirty = 999\n"
+    from agentaudit.audit import read_history
+    assert read_history(tmp_path / "audit.jsonl")[0]["commit"] == head
+
+
+def test_changed_inputs_make_run_partial(project, tmp_path, monkeypatch, run):
+    def review(root, files, **kwargs):
+        (Path(root) / "bank.py").write_text("modified during testing\n")
+        return {"results": results(), "report": {}}
+
+    monkeypatch.setattr(cli, "run_review", review)
+    output = tmp_path / "run.json"
+    assert cli.main([str(project), "bank.py", "--output", str(output)]) == 1
+    saved = json.loads(output.read_text())
+    assert saved["metadata"]["inputs_changed_during_review"] == ["bank.py"]
+    assert saved["status"] == "partial"
+
+
+def test_cli_human_decision_is_separate_from_review(project, tmp_path, run, capsys):
+    output = tmp_path / "run.json"
+    assert cli.main([str(project), "bank.py", "--output", str(output)]) == 0
+    original = output.read_bytes()
+    assert cli.main(["decide", str(output), "--decision", "approve", "--reviewer", "Likhith",
+                     "--reason", "Reviewed the findings"]) == 0
+    assert cli.main(["history", "--audit", str(tmp_path / "audit.jsonl")]) == 0
+    assert "Verified 2 audit events" in capsys.readouterr().out
+    assert output.read_bytes() == original
+
+
+def test_invalid_history_is_detected_before_running(project, tmp_path, run):
+    audit = tmp_path / "audit.jsonl"
+    audit.write_text("broken log\n")
+    with pytest.raises(SystemExit) as stopped:
+        cli.main([str(project), "bank.py", "--output", str(tmp_path / "run.json")])
+    assert stopped.value.code == 2 and run == []
+
+
+def test_audit_write_failure_preserves_saved_report(project, tmp_path, run, monkeypatch, capsys):
+    def fail(*args):
+        raise OSError("cannot append audit event")
+
+    monkeypatch.setattr(cli, "record_run", fail)
+    output = tmp_path / "run.json"
+    assert cli.main([str(project), "bank.py", "--output", str(output)]) == 1
+    assert json.loads(output.read_text())["results"]
+    assert "Audit error" in capsys.readouterr().err

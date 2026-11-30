@@ -32,6 +32,67 @@ available. Until its branch is merged, reviewer results are saved with aggregati
 marked `not_available` and overall status `partial`. A broken aggregator or report
 formatter also leaves the individual results available in JSON.
 
+## Review a Git commit
+
+Use the root directory of a local Git repository and a commit already available
+there. The command reads an isolated snapshot without switching branches or using
+dirty working files:
+
+```bash
+PYTHONPATH=src python -m agentaudit /path/to/bank-repo --commit HEAD --base HEAD~1 --trusted-tests --tools-only --output reports/change.json
+```
+
+Replace `/path/to/bank-repo` with your trusted synthetic project. `--base` compares
+two resolved commits and selects changed Python files still present in the head.
+Without `--base`, all Python files at `--commit` are eligible. Positional filenames
+can narrow this selection. Tests still run once on the full snapshot. Remove
+`--tools-only` to include AI, with the usual synthetic markers.
+
+Reports include full commit IDs, changed filenames and SHA-256 input hashes. The
+snapshot is removed afterward; finding paths are displayed as
+`repository@commit/file.py`. Git export-ignore/export-subst attributes and local
+replace refs cannot change the snapshot. Symlinks, submodules, ambiguous filenames,
+more than 1,000 files or snapshots over 20 MB are refused before reviewing.
+
+Deleted Python files and eligible Python files omitted by an explicit selection
+are listed for manual review and make the run partial. A change with no available
+Python files is refused. Non-Python changes are outside the reviewers' scope.
+If tracked snapshot inputs change while tests run, the run is marked partial.
+Tests requiring a `.git` directory may fail: the snapshot contains tracked files,
+not repository administration data.
+
+## Audit history and human decisions
+
+Each saved run appends a `review_completed` event to `audit.jsonl` beside its output.
+Use `--audit reports/another-audit.jsonl` to choose another history. The event binds
+the run ID and commit to the exact saved report's SHA-256 hash. A run never records
+approval automatically.
+
+After reading the findings, the human reviewer can approve or reject the report:
+
+```bash
+PYTHONPATH=src python -m agentaudit decide reports/change.json --decision approve --reviewer "Your name" --reason "Reviewed the findings and evidence"
+PYTHONPATH=src python -m agentaudit history --audit reports/audit.jsonl
+```
+
+Approval of partial or failed runs requires an explicit `--allow-partial` override
+and a reason. Rejection does not require that override. The report must match a
+logged run and may have only one decision; run a new review after making fixes.
+The decision is appended to history, leaving the original report and its hash
+unchanged. The original report continues to show that it awaited human review;
+the history command displays the later decision.
+
+The local JSONL history uses sequence numbers, linked hashes, file locking and
+flushed writes. Changed entries or a truncated record block further appends.
+History verifies the event chain; deciding also checks the current report hash.
+This is a local integrity check, not an authenticated identity or signed ledger:
+someone who controls the file could rewrite the whole chain. Reviewer names are
+self-reported. Locking currently targets macOS/Linux (`fcntl`).
+
+Audit paths and existing history are checked before running tools. If recording
+the final event fails, the saved report is retained and the command returns 1 with
+an audit error. Existing report files are never overwritten.
+
 ## Use from Python
 
 `agentaudit.workflow.run_review` coordinates reviewer results using LangGraph.
