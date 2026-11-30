@@ -27,15 +27,15 @@ def failed(reviewer, target, problem, tools=("workflow",)):
         for tool in tools]
 
 
-def default_handlers(*, trusted_tests=False, ask=None, log=None):
+def default_handlers(*, files=(), trusted_tests=False, ask=None, log=None):
     def testing(project):
         if not trusted_tests:
             return failed("testing", project, ValueError(
                 "tests execute code; explicitly enable trusted tests for your own samples"),
                 ("pytest", "coverage"))
         #import only after permission to run project code has been given
-        from agentaudit.test_reviewer import review_tests
-        return review_tests(project)
+        from agentaudit.testing_agent import testing_agent
+        return testing_agent(project, files, trusted_tests=True, ask=ask, log=log)
 
     return {
         "security": lambda target: security_agent(target, ask=ask, log=log),
@@ -100,6 +100,6 @@ def run_review(project, files, *, handlers=None, aggregate=None,
                trusted_tests=False, ask=None, log=None):
     root, selected = review_files(project, files)
     runs = handlers if handlers is not None else default_handlers(
-        trusted_tests=trusted_tests, ask=ask, log=log)
+        files=selected, trusted_tests=trusted_tests, ask=ask, log=log)
     return build_workflow(runs, aggregate).invoke({
         "project": root, "files": selected, "results": []})

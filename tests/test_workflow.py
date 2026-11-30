@@ -98,10 +98,12 @@ def test_testing_requires_explicit_trust_by_default(tmp_path, monkeypatch):
 
 def test_trusted_testing_receives_project_once(tmp_path, monkeypatch):
     from agentaudit import workflow
+    from agentaudit.gemini_runner import ModelAnswer
 
     first, second = tmp_path / "a.py", tmp_path / "b.py"
     first.write_text("x = 1\n")
     second.write_text("x = 2\n")
+    (tmp_path / "SYNTHETIC").write_text("Made up for testing.\n")
     called = []
     module = ModuleType("agentaudit.test_reviewer")
 
@@ -115,8 +117,16 @@ def test_trusted_testing_receives_project_once(tmp_path, monkeypatch):
     for reviewer in ("security", "maintainability", "performance"):
         monkeypatch.setattr(workflow, f"{reviewer}_agent", lambda *a, **kw: [])
 
-    result = run_review(tmp_path, [first, second], trusted_tests=True)
+    asked = []
+
+    def ask(*args):
+        asked.append(args)
+        return ModelAnswer('{"findings": [], "notes": []}', "stand-in", 10, 5)
+
+    result = run_review(tmp_path, [first, second], trusted_tests=True, ask=ask)
     testing = [r for r in result["results"] if r.reviewer == "testing"]
     assert called == [str(tmp_path.resolve())]
+    assert len(asked) == 2
     assert [(r.tool, r.status) for r in testing] == [
-        ("pytest", "completed"), ("coverage", "completed")]
+        ("pytest", "completed"), ("coverage", "completed"),
+        ("llm", "completed"), ("llm", "completed")]
