@@ -1,5 +1,8 @@
+import json
+
 from agentaudit import maintainability_reviewer
-from agentaudit.maintainability_reviewer import review_maintainability
+from agentaudit.gemini_runner import ModelAnswer
+from agentaudit.maintainability_reviewer import maintainability_agent, review_maintainability
 
 TOO_MANY_INPUTS = "def settle(a, b, c, d, e, f, g):\n    return a\n"
 
@@ -64,3 +67,21 @@ def test_a_tool_failure_is_a_failed_review(tmp_path, monkeypatch):
     [result] = review_maintainability(str(file))
 
     assert (result.status, result.findings) == ("failed", ())
+
+
+def test_the_maintainability_agent_runs_ruff_and_then_the_ai_step(tmp_path):
+    write_file(tmp_path, "SYNTHETIC", "made up\n")
+    file = write_file(tmp_path, "payments.py", TOO_MANY_INPUTS)
+    asked = []
+
+    def ask(instructions, request):
+        asked.append((instructions, request))
+        note = {"finding": "T1", "note": "Group the inputs into one object."}
+        return ModelAnswer(json.dumps({"findings": [], "notes": [note]}), "stand-in", 1, 1)
+
+    results = maintainability_agent(str(file), ask=ask)
+
+    assert [(r.reviewer, r.tool, r.status) for r in results] == [
+        ("maintainability", "ruff", "completed"), ("maintainability", "llm", "completed")]
+    assert results[0].findings[0].ai_note == "Group the inputs into one object."
+    assert "maintainability reviewer" in asked[0][0]
