@@ -117,3 +117,22 @@ def test_no_answer_is_an_error(monkeypatch, reply):
 
     with pytest.raises(RuntimeError, match="Gemini"):
         ask_gemini("role", "code")
+
+
+def test_an_explicit_output_limit_is_sent_to_the_service(monkeypatch):
+    monkeypatch.setenv("GEMINI_API_KEY", KEY)
+    sent = service(monkeypatch, ANSWER)
+
+    ask_gemini("role", "code", max_output_tokens=1024)
+
+    assert json.loads(sent[0][0].data)["generationConfig"]["maxOutputTokens"] == 1024
+
+
+@pytest.mark.parametrize("limit", [True, 0, -1, 1.5, "1024"])
+def test_an_invalid_output_limit_never_calls_the_service(monkeypatch, limit):
+    sent = service(monkeypatch)
+
+    with pytest.raises(ValueError, match="positive integer"):
+        ask_gemini("role", "code", max_output_tokens=limit)
+
+    assert sent == []
