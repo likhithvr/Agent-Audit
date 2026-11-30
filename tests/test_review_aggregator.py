@@ -684,3 +684,47 @@ def test_aggregator_exports_redacted_json():
 
     #original findings remain unchanged internally
     assert "hunter2" in finding.message
+
+
+def test_aggregator_reports_ai_false_positive():
+
+    finding = Finding(
+        reviewer="security",
+        tool="bandit",
+        rule_id="B602",
+        severity="high",
+        message="Potential shell injection.",
+        file="payment.py",
+        line=42,
+        category="command-injection",
+    )
+
+    #simulating the AI annotating the original tool finding
+    doubted = finding.model_copy(
+        update={
+            "likely_false_positive": True,
+            "ai_note": "The command uses a fixed string.",
+        }
+    )
+
+    result = ReviewResult(
+        reviewer="security",
+        tool="bandit",
+        status="completed",
+        findings=(doubted,),
+    )
+
+    report = aggregate_reviews([result])
+    text = format_report(report)
+
+    assert len(report["disagreements"]) == 1
+    assert report["disagreements"][0]["type"] == "likely_false_positive"
+
+    assert "Likely false positive at payment.py:42" in text
+    assert "bandit" in text
+    assert "B602" in text
+    assert "The command uses a fixed string." in text
+
+    #the original tool finding is still preserved
+    assert report["total_findings"] == 1
+    assert report["findings"][0].source == "tool"

@@ -116,6 +116,18 @@ def find_disagreements(groups):
                     for finding in findings
                 ],
             })
+        
+        #check each source for an AI false-positive assessment
+        for finding in group["reported_by"]:
+            if finding.likely_false_positive:
+                disagreements.append({
+                    "type": "likely_false_positive",
+                    "file": finding.file,
+                    "line": finding.line,
+                    "reviewer": finding.reviewer,
+                    "tool": finding.tool,
+                    "rule_id": finding.rule_id,
+                    "ai_note": finding.ai_note})
 
     return disagreements
 
@@ -283,14 +295,28 @@ def format_report(report):
         if disagreement["line"] is not None:
             location += f":{disagreement['line']}"
 
-        assessments = ", ".join(
-            f"{item['reviewer']}/{item['tool']}={item['severity']}"
-            for item in disagreement["assessments"]
-        )
+        if disagreement["type"] == "severity":
+            assessments = ", ".join(
+                f"{item['reviewer']}/{item['tool']}={item['severity']}"
+                for item in disagreement["assessments"]
+            )
 
-        lines.append(
-            "- " + redact_secrets(
-                f"Severity disagreement at {location}: {assessments}"))
+            message = (
+                f"Severity disagreement at {location}: {assessments}"
+            )
+
+        elif disagreement["type"] == "likely_false_positive":
+            message = (
+                f"Likely false positive at {location}: "
+                f"{disagreement['reviewer']}/{disagreement['tool']} "
+                f"(rule {disagreement['rule_id']}). "
+                f"AI reason: {disagreement['ai_note'] or 'Not provided'}"
+            )
+
+        else:
+            continue
+
+        lines.append("- " + redact_secrets(message))
 
     lines.extend(["", "Findings:"])
 
